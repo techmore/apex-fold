@@ -4,14 +4,14 @@ import {boardMaterials,material} from './look'
 import {makeCloth} from './ottoman'
 import {deckRows,shortParts,samplePart,guides,pinsAt,shortTub,cover} from './short'
 export function makeShort(box,mesh,{ink,black,steel,accent},ply,zinc){
-let root=new T.Group(),base=new T.Group(),knobs=new T.Group(),pins=[],skins=[],group=()=>{let g=new T.Group();root.add(g);return g}
+let selectable=[];let root=new T.Group(),base=new T.Group(),knobs=new T.Group(),pins=[],skins=[],group=()=>{let g=new T.Group();root.add(g);return g}
 let solid=(g,m,[a,b,c,d,e,f],r=2)=>box(g,m,b-a,d-c,f-e,(a+b)/2,(c+d)/2,(e+f)/2,r)
 root.add(base,knobs)
 for(let p of shortParts){let s=new T.Shape(samplePart(p).map(q=>new T.Vector2(...q)));for(let [u,v,d] of p.holes){let h=new T.Path();h.absarc(u,v,d/2,0,Math.PI*2,true);s.holes.push(h)}
 let geo=new T.ExtrudeGeometry(s,{depth:15,bevelEnabled:false,curveSegments:12}),mat=p.axis=='S'?new T.Matrix4().makeRotationY(-Math.PI/2).setPosition(15,0,0):p.axis=='H'?new T.Matrix4().makeRotationX(Math.PI/2).setPosition(0,15,0):new T.Matrix4()
-for(let at of p.at){let look=boardMaterials({id:'STW'.includes(p.id)?'K':'M',t:15},60+skins.length);skins.push(look);let g=new T.Group();base.add(g);g.position.set(...at);mesh(geo,[look.face,look.edge],g).applyMatrix4(mat)}}
+for(let at of p.at){let look=boardMaterials({id:'STW'.includes(p.id)?'K':'M',t:15},60+skins.length);skins.push(look);let g=new T.Group();base.add(g);g.position.set(...at);let board=mesh(geo,[look.face,look.edge],g);board.applyMatrix4(mat);selectable.push({board,id:p.id,normal:look.face})}}
 for(let x of [-160,160])box(base,steel,36,12,340,x,271,620,2)
-for(let b of guides)solid(root,ply,b,1)
+for(let b of guides)selectable.push({board:solid(root,ply,b,1),id:"X",normal:ply})
 // Captive bolts and knobs move out to their stops but never leave the rig.
 let rod=(g,m,r,l,x)=>{mesh(new T.CylinderGeometry(r,r,l,28),m,g,x,0,0).rotation.z=Math.PI/2}
 for(let s of [-1,1])for(let z of pinsAt){let g=group();g.position.set(s*265,60,z);rod(g,zinc,4,90,s*-44);rod(g,zinc,11,2,s*1);rod(g,black,9.5,8,s*6);pins.push([g,s])}
@@ -32,7 +32,7 @@ let pad=box(lid,top,l1-l0,58,m1-m0,0,41,0,22),corner=(x,z,r=18)=>[[x-r,-z],[x,-z
 let skirt=solid(lid,side,[l0,l1,1,14,m0,m1],5),trims=[line(lid,corner(l1-1,m1-1).map(([x,z])=>[x,13,z]),5),line(lid,corner(l1-10,m1-10).map(([x,z])=>[x,66,z]),2.4)]
 let buttons=new T.Group();lid.add(buttons);for(let x of [-160,160])for(let i=-1;i<=1;i++)mesh(new T.SphereGeometry(17,24,12),side,buttons,x,70,i*330).scale.y=.32
 let mats=[side,top,trim,inner],clear=null
-return {root,tub,lid,base,
+return {root,tub,lid,base,selectable,
 paint(){skins.forEach(s=>s.apply())},
 pose(st){base.position.z=st.base;pins.forEach(([g,s])=>g.position.x=s*(265+st.pins));knobs.position.set(0,st.knobs,-285+st.deck);tub.position.set(...st.tub)
 ;[st.left,st.right].forEach(([x,y,z,yaw,open],i)=>{halves[i].g.position.set(x,y,z);halves[i].g.rotation.y=yaw;halves[i].flap.rotation.y=-Math.PI/2*(1-open)})

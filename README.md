@@ -6,6 +6,12 @@ A 15-piece folding wheel frame with an optional sliding-seat module. The bare co
 
 Select Costs for editable US retail estimates, Parts for individual profiles, and Guide for the hole key. Fit for device bolts, G923 drill templates and the seat slider check. Use Fold to preview storage. The HTML also works offline with WebGL 2.
 
+## Short prototype
+
+[Open the compact layout](https://techmore.github.io/apex-fold/#short) · [Download the short kit](Apex-Short.zip)
+
+Select Short in storage before using Parts, Fit or the kit download. Check your slider against the 500 × 355 mm platform U. Read READ-FIRST.txt and Frame-sequence.txt before cutting. The full kit includes this same set under Prototype-short/. Use one layout throughout. The standard A and E patterns and K–M seat module do not apply to Short. This prototype has not been load tested.
+
 ## Curves and finish
 
 Rails, uprights, decks and the seat shoulder have rounded corners in three repeated radii: 40, 60 and 110 mm. The arcs are in the single and nested DXF, SVG and STL files. They only remove material, so the envelope, holes, stock and nesting are unchanged. The 3 mm deck chamfers and small eased edges are hand or router work, described in the guide.

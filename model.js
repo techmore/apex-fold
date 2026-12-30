@@ -21,11 +21,13 @@ let prev=path[i-1];if(!i)return x+' '+(h-y)
 return prev[2]?'A'+Math.abs(x-prev[0])+' '+Math.abs(x-prev[0])+' 0 0 0 '+x+' '+(h-y):'L'+x+' '+(h-y)}).join('')+'Z'
 // Each face uses positive world axes. Depth is measured from the starting corner.
 function add(name,q,w,h,t,axis,pos,holes,step,away,radii,list=parts){
-const outline=profile(w,h,radii),s=new T.Shape(sample(outline).map(([x,y])=>new T.Vector2(x,y)))
-for(let [u,v,d] of holes){let path=new T.Path();for(let k=0;k<48;k++){let a=(k+.32)*Math.PI/24;path[k?"lineTo":"moveTo"](u+d/2*Math.cos(a),v+d/2*Math.sin(a))}path.closePath();s.holes.push(path)}
-let geo=new T.ExtrudeGeometry(s,{depth:t,bevelEnabled:false,curveSegments:20})
+const outline=profile(w,h,radii),geo=panelGeometry({outline,t,holes})
 const mat=axis=='S'?new T.Matrix4().makeRotationY(-Math.PI/2).setPosition(t,0,0):axis=='H'?new T.Matrix4().makeRotationX(Math.PI/2).setPosition(0,t,0):new T.Matrix4()
 list.push({id:String.fromCharCode(65+parts.length+extras.length),name,q,w,h,t,axis,pos,holes,step,away,outline,radii,geo,mat})}
+export function panelGeometry({outline,t,holes}){
+const s=new T.Shape(sample(outline).map(([x,y])=>new T.Vector2(x,y)))
+for(let [u,v,d] of holes){let path=new T.Path();for(let k=0;k<48;k++){let a=(k+.32)*Math.PI/24;path[k?"lineTo":"moveTo"](u+d/2*Math.cos(a),v+d/2*Math.sin(a))}path.closePath();s.holes.push(path)}
+return new T.ExtrudeGeometry(s,{depth:t,bevelEnabled:false})}
 // Curves use three repeated radii: 40 for rails and decks, 60 and 110 for uprights and the seat shoulder.
 // They only remove material from the original rectangles.
 add('Side rail',2,1000,140,15,'S',[250,0,-550],[...pairs([7.5],[30,100]),...pairs([872,915,970],[7.5]),...pairs([75,245,445],[60]),...pairs([620,820],[35,105],9)],1,[165,0,0],[0,0,40,0])
@@ -68,7 +70,7 @@ return [d+tail,svg+'</g></svg>']}
 export const dxfText=(items)=>head+items.map(([outline,holes])=>poly(outline)+holes.map(h=>circle(...h)).join('')).join('')+tail
 // Plain rectangles for the optional ottoman.
 export const partsPanel=(w,h)=>drawing({w,h,holes:[],outline:profile(w,h)})
-function savePanels(list,prefix=''){
+export function savePanels(list,prefix=''){
 let out={},csv='ID,Part,Qty,Length U mm,Width V mm,Thickness mm,Material\n',drill='ID,U mm,V mm,Diameter mm\n'
 for(let p of list){
 let {id,name,q,w,h,t,holes,geo}=p,base=id+'-'+name.replaceAll(' ','-')
@@ -79,10 +81,10 @@ out[prefix+'DXF/'+base+'.dxf']=dxf;out[prefix+'SVG/'+base+'.svg']=svg
 let mesh=new T.Mesh(geo);mesh.scale.setScalar(.1);mesh.updateMatrixWorld()
 out[prefix+'STL-1-10/'+base+'.stl']=new Uint8Array(new STLExporter().parse(mesh,{binary:true}).buffer)}
 return {...out,[prefix+'cut-list.csv']:csv,[prefix+'drill-map.csv']:drill}}
-function nest(seat){
+export function nest(seat,core=parts){
 const spots=[[0,20,20],[0,1040,20],[5,20,180,1],[5,740,180,1],[8,1460,180],[1,20,460],[2,540,460],[6,1060,460],[4,1660,460],[9,20,650],[9,300,650]]
 if(seat)spots.splice(0,spots.length,[10,20,20],[10,20,290],[11,740,20,1],[12,20,560],[11,600,570],[11,600,840])
-const all=[...parts,...extras]
+const all=[...core,...extras]
 let d=head,svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2440 1220" width="2440mm" height="1220mm"><rect width="2440" height="1220" fill="#f1eadc" stroke="#333"/>'
 for(let [i,x,y,rot] of spots){
 let p=all[i],w=rot?p.h:p.w,h=rot?p.w:p.h

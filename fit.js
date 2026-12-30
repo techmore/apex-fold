@@ -19,13 +19,15 @@ export const centered=d=>Math.round((decks[d.deck].h-Math.max(...d.rows))/2)
 export const caster={name:'POWERTEC 17000 / 17001',url:'https://images.thdstatic.com/catalog/pdfImages/52/521dd5f9-91c3-4e49-901f-7d849c397878.pdf'}
 // Bulkheads sit under the platform at these distances from its front edge. Bolts need room for a wide washer.
 export const seatBase={w:560,h:550,bulkheads:[5,222,535],washer:16}
-export function seatCheck(along,across,front){
+export function seatCheck(along,across,front,short=false){
 if(![along,across,front].every(v=>v>0))return ['Enter all three measurements.']
-let bad=[],k=seatBase
+let bad=[],k=short?{w:500,h:355,bulkheads:[15,177,340],washer:16}:seatBase
 for(let v of [front,front+along]){
 if(v<k.washer||v>k.h-k.washer)bad.push('A bolt row at '+v+' mm is too close to, or past, the platform edge.')
 else if(k.bulkheads.some(b=>v>b-k.washer&&v<b+15+k.washer))bad.push('The bolt row at '+v+' mm lands on a bulkhead. Move the slider.')}
-if(across/2>265-k.washer)bad.push('Slider rails are too far apart for the platform.')
+if(across/2>(short?195:265)-k.washer)bad.push('Slider rails are too far apart for the platform.')
+if(across<2*k.washer)bad.push('Washer footprints overlap across the rails.')
+if(along<2*k.washer)bad.push('Washer footprints overlap along the rails.')
 return bad}
 export const seatNotes=[
 ['What it adds','A plywood base for a commercial seat on locking sliders, bolted to the driver end of the frame. The base rests on the floor, so seat weight does not hang from the rails. Overall length becomes 1560 mm. Prototype only: no occupant, braking or crash rating.'],

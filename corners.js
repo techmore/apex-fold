@@ -7,12 +7,12 @@ function outline(p){
  const corners=p.outline.map(([x,y,b],i)=>{
   if(!b)return ''
   let [u,v]=p.outline[i+1],r=Math.abs(x-u)
-  return '<path d="M'+x+' '+(h-y)+' A'+r+' '+r+' 0 0 0 '+u+' '+(h-v)+'" fill="none" stroke="#cf471b" stroke-width="'+wide*.016+'"/>'
+  return '<path d="M'+x+' '+(h-y)+' A'+r+' '+r+' 0 0 '+(b>0?0:1)+' '+u+' '+(h-v)+'" fill="none" stroke="#cf471b" stroke-width="'+wide*.016+'"/>'
  }).join('')
- return `<svg role="img" aria-label="${p.name} profile" viewBox="-15 -15 ${w+30} ${h+30}" style="width:100%;height:100%;display:block"><polygon points="${sample(p.outline).map(([x,y])=>[x,h-y].join(',')).join(' ')}" fill="#f3e6ce" stroke="#333" stroke-width="${wide*.005}"/>${corners}${holes.map(([x,y,d])=>`<circle cx="${x}" cy="${h-y}" r="${Math.max(d/2,wide*.007)}" fill="#323532"/>`).join('')}</svg>`
+ return `<svg role="img" aria-label="${p.name} profile" viewBox="-15 -15 ${w+30} ${h+30}" style="width:100%;height:100%;display:block"><polygon points="${(p.points||sample(p.outline)).map(([x,y])=>[x,h-y].join(',')).join(' ')}" fill="#f3e6ce" stroke="#333" stroke-width="${wide*.005}"/>${corners}${holes.map(([x,y,d])=>`<circle cx="${x}" cy="${h-y}" r="${Math.max(d/2,wide*.007)}" fill="#323532"/>`).join('')}</svg>`
 }
 export function partCard(p){
- let list=curves(p)
+ let list=p.corners?[...new Set(p.corners.map(c=>c[2]).filter(Boolean))].map(r=>"R"+r+" mm"):curves(p)
  return `<div class="box" id="drawing"><b>${p.id} · ${p.name}</b><div style="height:145px;margin:12px 0">${outline(p)}</div><small>${p.w} × ${p.h} × ${p.t} mm · Make ${p.q}</small><p>${list.length?list.join(' · '):'Square corners'}</p>${p.holes.length?`<details><summary>Hole centers (${p.holes.length})</summary><p>Measure right and up from the lower left of the original rectangle. All dimensions in mm. Dots enlarged for visibility.</p><table style="width:100%;text-align:left"><tr><th>Right</th><th>Up</th><th>Ø</th></tr>${p.holes.map(row=>'<tr>'+row.map(n=>'<td>'+n+'</td>').join('')+'</tr>').join('')}</table></details>`:''}</div>`
 }
 function pattern(r,x,y){

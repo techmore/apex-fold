@@ -1,3 +1,4 @@
+import {protoParts,shortKit} from './prototype'
 import {mountFit} from './bay-fit'
 let coverStyle=0
 import {styles,bom,comparison,alternatives,estimate,timberPlan} from './options'
@@ -16,7 +17,7 @@ import {boardMaterials,canvas,material,visual} from './look'
 import {makeSeat} from './seat'
 import {makeRoom} from './room'
 import {stages,pose as storagePose,closed,bays,stowNotes,stowItems,stowTotal,fabricPlan,packingPlan,bayTable,cutTable as shellTable,saveStorage} from './storage'
-import {shortBays,shortStages,shortPose,closedShort,flatShort,shortPlan,shortBayTable,shortCutTable,shortFabricPlan,coverPlan,shortNotes,saveShort} from './short'
+import {shortBays,shortStages,shortPose,closedShort,flatShort,shortPlan,shortBayTable,shortCutTable,shortFabricPlan,coverPlan,shortNotes} from './short'
 import {makeShort} from './short-view'
 import {makeWheel,makePedals,makeCompactSeat,makePacking,makeShell} from './ottoman'
 import {finishes,finish,finishIndex,setFinish,options,finishItems,finishTotal,finishNotes} from './finish'
@@ -111,13 +112,18 @@ const prose=a=>a.map(([h,t],i)=>'<h3>'+(a===steps||a===stages||a===shortStages?i
 $('print').innerHTML='<h1>Apex 02 / Cut list</h1>'+table+prose(steps)+'<section><h1>Workshop notes</h1>'+prose(notes)+'</section><section><h1>Seat module</h1>'+cutTable(extras)+prose(seatNotes)+'<h1>Device bolt guide</h1><p>For a 15 mm deck. Recalculate for measured stock.</p>'+deviceTable+'</section><section><h1>Ottoman storage</h1><p>Closed size about '+(coverStyle?[710,1630,480]:closed).join(' × ')+' mm. Cosmetic cover only. Do not sit, stand or load it.</p>'+prose(stages)+packingPlan()+bayTable()+'</section><section><h1>Build the ottoman</h1>'+shellTable()+fabricPlan()+prose(stowNotes)+'</section><section><h1>Short footprint · prototype</h1><p>Optional and separate from the standard build. Closed size about '+closedShort.join(' × ')+' mm. Not built or load tested.</p>'+prose(shortStages)+shortPlan()+shortBayTable()+'</section><section><h1>Prototype cut list</h1>'+shortCutTable()+shortFabricPlan()+'</section><section><h1>Prototype build notes</h1>'+prose(shortNotes)+'</section><section><h1>Home finish guide</h1>'+prose(finishNotes)+'</section>'
 $('paper').onclick=()=>window.print()
 function download(name,data){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+const inPrototype=()=>storing&&shortLayout
 function kit(part){
-let files={...saveParts(),...(part?{}:{...saveStorage(),...saveShort()})},z={}
+if(inPrototype()){
+ let files=shortKit(part)
+ for(const name in files)if(typeof files[name]==='string')files[name]=strToU8(files[name])
+ download('Apex-Short-'+(part?part.id:'prototype')+'.zip',zipSync(files));return
+}
+let files={...saveParts(),...(part?{}:saveStorage())},z={}
 if(!part){
  files['Ottoman/Tufted-shopping.csv']=bom(false)
  files['Ottoman/Flat-shopping.csv']=bom(true)
- files['Prototype-short/Tufted-shopping.csv']=bom(false,true)
- files['Prototype-short/Flat-shopping.csv']=bom(true,true)
+ for(const [k,v] of Object.entries(shortKit()))files['Prototype-short/'+k]=v
  files['Ottoman/Options.txt']=alternatives.map(row=>row.join('\n')).join('\n\n')
 }
 if(!part||part.radii)files['Corner-templates.pdf']=cornerPDF
@@ -135,8 +141,13 @@ info.innerHTML='<h2>Assembly sequence</h2><p>15 core pieces &nbsp; / &nbsp; 6 st
 info.querySelectorAll('.step').forEach((b,i)=>b.onclick=()=>go(i+1))
 $('reach').onchange=e=>{reach=reaches[e.target.selectedIndex];if(+time.value<3)go(3)}
 }else if(t===1){
-info.innerHTML='<h2>Cut list</h2>'+cornerBtn+(pick?partCard(pick)+'<button class="dark row" id=one>↓ '+pick.name+' · DXF / SVG / STL</button>':'<p>Select a part to see its outline, corner radii and hole centers in millimeters.</p>')+allParts.map(p=>(p===extras[0]?'<h3>Seat module</h3>':'')+'<button class="part '+(p===pick?'active':'')+'">'+p.id+' &nbsp; '+p.name+' × '+p.q+'<small>'+p.w+' × '+p.h+' × '+p.t+' · '+(p.t==38?'Timber':'Ply')+'</small></button>').join('')+'<p>Full-size routing profiles and 1:10 display prints. Device holes excluded.</p>'
-info.querySelectorAll('.part').forEach((b,i)=>b.onclick=()=>{pick=pick===allParts[i]?null:allParts[i];if(extras.includes(pick)&&!$('seat').checked){$('seat').checked=true;seatMode()}time.value=6;stop();show(1)})
+const visibleParts=inPrototype()?protoParts:allParts
+info.innerHTML=(inPrototype()?'<h2>Short prototype</h2><div class="box warn">Use short A and E only. The standard sheet has different holes. These are untested dimensions.</div><button class="dark" id="protoKit">↓ Short prototype kit</button><h3>Frame and sliding base</h3>':'<h2>Standard cut list</h2>'+cornerBtn)+(pick?partCard(pick)+'<button class="dark row" id=one>↓ '+pick.name+' · DXF / SVG / STL</button>':'<p>Select a part to see its outline, corner radii and hole centers in millimeters.</p>')+visibleParts.map(p=>(p===extras[0]?'<h3>Seat module</h3>':'')+'<button class="part '+(p===pick?'active':'')+'">'+p.id+' &nbsp; '+p.name+' × '+p.q+'<small>'+p.w+' × '+p.h+' × '+p.t+' · '+(p.t==38?'Timber':'Ply')+'</small></button>').join('')+'<p>Full-size routing profiles and 1:10 display prints. Device holes excluded.</p>'
+info.querySelectorAll('.part').forEach((b,i)=>b.onclick=()=>{pick=pick===visibleParts[i]?null:visibleParts[i];if(extras.includes(pick)&&!$('seat').checked){$('seat').checked=true;seatMode()}time.value=6;stop();show(1)})
+if(inPrototype()){
+ $('protoKit').onclick=()=>kit()
+ info.insertAdjacentHTML('beforeend','<h3>Stock and cover</h3>'+shortCutTable())
+}
 if(pick)$('one').onclick=()=>kit(pick)
 }else if(t===3){shop()}else if(t===4){fit()}else{info.innerHTML='<h2>Workshop guide</h2>'+cornerBtn+'<button id=print2>Print guide & cut list</button>'+prose(notes)+'<h2>Seat module</h2>'+prose(seatNotes)+'<h2>Ottoman storage</h2>'+packingPlan()+bayTable()+prose(stages)+'<h2>Build the ottoman</h2>'+shellTable()+fabricPlan()+prose(stowNotes)+'<h2>Short footprint · prototype</h2><p>Optional and separate from the standard build. Not built or load tested.</p>'+shortPlan()+shortBayTable()+prose(shortStages)+'<h2>Prototype cut list</h2>'+shortCutTable()+coverPlan()+shortFabricPlan()+prose(shortNotes)+'<h2>Home finish guide</h2>'+prose(finishNotes);$('print2').onclick=()=>window.print()}
 if($('cornerprint'))$('cornerprint').onclick=()=>download('Corner-templates.pdf',cornerPDF)
@@ -145,11 +156,11 @@ if(t===1&&pick)document.querySelector('aside').scrollTop=0
 buttons.forEach((b,i)=>b.onclick=()=>{pick=null;show(i);document.querySelector('aside').scrollTop=0})
 let device=0,thick=15,offset=centered(devices[0]),slider=['','','80']
 function fit(){
-info.innerHTML='<h2>Hardware fit</h2><label>Storage layout <select id="fitlayout"><option>Standard</option><option>Short prototype</option></select></label><div id="measure"></div><p>Bolt lengths from maker guidance. Fit is not a strength or torque rating.</p><select style="width:100%" id=device aria-label="Device">'+devices.map((d,i)=>'<option '+(i==device?'selected':'')+'>'+d.name+'</option>').join('')+'</select><label class=field>Measured deck thickness, mm<input id=thick type=number min=1 step=.1 value="'+thick+'"></label><div id=result></div><hr><h2>Seat slider check</h2><p>Enter the lower hole spacing from the slider manual or the part itself, in mm.</p>'+['Holes, front to back','Holes, side to side','Front row from platform edge'].map((n,i)=>'<label class=field>'+n+'<input class=slider type=number min=0 value="'+slider[i]+'"></label>').join('')+'<div id=rails></div><p>Casters: <a rel="noopener" target="_blank" href="'+caster.url+'">'+caster.name+' instructions ↗</a></p>'
+info.innerHTML='<h2>Hardware fit</h2><label>Storage layout <select id="fitlayout"><option>Standard</option><option>Short prototype</option></select></label><div id="measure"></div><p>Bolt lengths from maker guidance. Fit is not a strength or torque rating.</p><select style="width:100%" id=device aria-label="Device">'+devices.map((d,i)=>'<option '+(i==device?'selected':'')+'>'+d.name+'</option>').join('')+'</select><label class=field>Measured deck thickness, mm<input id=thick type=number min=1 step=.1 value="'+thick+'"></label><div id=result></div><hr><h2>Seat slider check</h2><strong id=platform></strong><p>Measure from the pedal end of the selected platform. Assumes centered rails and 16 mm clearance around each bolt center. Check the mounting footprint separately.</p>'+['Holes, front to back','Holes, side to side','Front row from platform edge'].map((n,i)=>'<label class=field>'+n+'<input class=slider type=number min=0 value="'+slider[i]+'"></label>').join('')+'<div id=rails></div><p>Casters: <a rel="noopener" target="_blank" href="'+caster.url+'">'+caster.name+' instructions ↗</a></p>'
 const mode=$('fitlayout')
-mode.selectedIndex=Number(shortLayout)
-mode.onchange=()=>{mountFit($('measure'),mode.selectedIndex?shortBays:bays);$('measure').querySelector('details').open=true}
-mountFit($('measure'),shortLayout?shortBays:bays)
+mode.selectedIndex=Number(inPrototype())
+mode.onchange=()=>{sliderResult();mountFit($('measure'),mode.selectedIndex?shortBays:bays);$('measure').querySelector('details').open=true}
+mountFit($('measure'),inPrototype()?shortBays:bays)
 $('device').onchange=e=>{device=e.target.selectedIndex;let d=devices[device];if(d.rows)offset=centered(d);result()}
 $('thick').oninput=e=>{thick=+e.target.value;result()}
 info.querySelectorAll('.slider').forEach((el,i)=>el.oninput=()=>{slider[i]=el.value;sliderResult()})
@@ -166,7 +177,8 @@ $('offset').oninput=e=>{offset=+e.target.value;draw()}
 $('template').onclick=()=>{let z={};for(let [n,v] of Object.entries(saveTemplates()))if(n.includes(d.file))z[n]=strToU8(v);download(d.file+'.zip',zipSync(z))}
 draw()}
 function sliderResult(){
-let blank=slider.some(v=>v===''),bad=blank?[]:seatCheck(...slider.map(Number)),el=$('rails')
+$('platform').textContent=$('fitlayout').selectedIndex?'Short U · 500 × 355 mm · bulkheads at 15, 177 and 340 mm':'Standard M · 560 × 550 mm · bulkheads at 5, 222 and 535 mm'
+let blank=slider.some(v=>v===''),bad=blank?[]:seatCheck(...slider.map(Number),$('fitlayout').selectedIndex===1),el=$('rails')
 el.className='box '+(blank?'':bad.length?'warn':'ok')
 el.textContent=blank?'Checks that bolts miss the bulkheads and stay on the platform.':bad.length?bad.join(' '):'Bolt rows clear the bulkheads and platform edges. Now check seat width, full slider travel and wheel clearance on the real parts.'}
 const combined=()=>(+total()+ +seatTotal()).toFixed(2),finished=()=>(+combined()+ +finishTotal()).toFixed(2)
@@ -200,8 +212,15 @@ let down,ray=new T.Raycaster()
 r.domElement.onpointerdown=e=>down=[e.clientX,e.clientY]
 r.domElement.onpointerup=e=>{if(!down||Math.hypot(down[0]-e.clientX,down[1]-e.clientY)>4)return
 let b=r.domElement.getBoundingClientRect();ray.setFromCamera({x:2*(e.clientX-b.left)/b.width-1,y:1-2*(e.clientY-b.top)/b.height},cam)
-let hit=ray.intersectObjects(panels.filter(a=>a.root.visible).map(a=>a.board),false)[0]
-pick=panels.find(a=>a.board===hit?.object)?.p;stop();if(pick||tab==1)show(1)}
+const targets=panels.filter(a=>a.root.visible).map(a=>a.board)
+if(inPrototype())targets.push(...short.selectable.map(a=>a.board))
+let hit=ray.intersectObjects(targets,false)[0]
+pick=panels.find(a=>a.board===hit?.object)?.p
+if(inPrototype()){
+ const id=pick?.id||short.selectable.find(o=>o.board===hit?.object)?.id
+ pick=protoParts.find(o=>o.id===id)
+}
+stop();if(pick||tab==1)show(1)}
 // Compact storage. The slider value alone decides every position, so any value can be set for recording.
 const bar=$('storageProgress'),atStage=()=>Math.ceil(+bar.value/10-1e-9)
 function watchStorage(){
@@ -253,6 +272,8 @@ let lastPose='',haze=new T.Fog(0xe6e1d8,5600,8600)
 let then=performance.now()
 function tick(now){let dt=Math.min(.2,(now-then)/1000);then=now;draw(now,dt);requestAnimationFrame(tick)}
 function draw(now,dt){
+const packLabel=inPrototype()?'↓ Short kit':'↓ Download build kit'
+if($('pack').textContent!==packLabel)$('pack').textContent=packLabel
 if(storing&&stowTarget!==null){let v=+bar.value,d=stowTarget-v;v+=Math.sign(d)*Math.min(Math.abs(d),dt*2.9);bar.value=v;if(v===stowTarget)stowTarget=null}
 let L=layout(),st=storing?L.pose(bar.value):null,sh=!!st&&shortLayout
 if(playing){time.value=+time.value+dt*.57;if(+time.value>=6)stop()}
@@ -280,7 +301,7 @@ root.rotation.x=0
 if('FGHI'.includes(p.id)){
 root.rotation.x=a;let pivot=new T.Vector3(0,290,170);root.position.sub(pivot).applyAxisAngle(new T.Vector3(1,0,0),a).add(pivot)
 }
-board.material[0]=p===pick?highlight:skin.face;heads.visible=e===0&&f===1&&!(sh&&p.id==='E')
+board.material[0]=p.id===pick?.id?highlight:skin.face;heads.visible=e===0&&f===1&&!(sh&&p.id==='E')
 if(heads.visible)for(let o of heads.children){
 let {kind,lock}=o.userData,caps=options.caps.on
 o.visible=!(lock&&moving)&&(kind==='screw'?$('fast').checked:kind==='cap'?caps:kind!=='hex'||!caps)
@@ -299,6 +320,11 @@ let mm=+$('slide').value;$('slideout').textContent=mm?Math.abs(mm)+' mm '+(mm<0?
 wheel.position.set(0,715+e*540,40);pedals.position.set(0,94+e*520,-530+reach-e*130);pedals.rotation.x=0
 for(let o of [packing.shelf,packing.rest,packing.tub,ottoman.shell])o.visible=!!st&&!sh
 short.root.visible=sh
+if(sh)for(let {board,id,normal} of short.selectable){
+ const m=pick?.id===id?highlight:normal
+ if(Array.isArray(board.material))board.material[0]=m
+ else board.material=m
+}
 looseBolts.forEach((o,i)=>{o.visible=!!st&&st.loose;if(st)o.position.set(...st.bolts[i].at)})
 if(st){
 wheel.visible=pedals.visible=true
