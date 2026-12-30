@@ -343,4 +343,9 @@ pose+=coverStyle+','+shortLayout;if(pose!==lastPose){lastPose=pose;r.shadowMap.n
 r.render(scene,cam)}
 requestAnimationFrame(tick)
 
-if(location.hash==='#short')window.apexStorage.set(100,{layout:'short'})
+function openLayout(){
+ if(!location.hash||location.hash==='#short')window.apexStorage.set(100,{layout:'short',inside:false})
+ else if(location.hash==='#standard'){exitStorage();setLayout(false)}
+}
+window.addEventListener('hashchange',openLayout)
+openLayout()

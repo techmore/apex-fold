@@ -1,6 +1,8 @@
 # Apex Fold · 02
 
-[Open 3D studio](https://techmore.github.io/apex-fold/) · [Build kit](Apex-02.zip) · [Printable workshop guide](guide.pdf) · [Retail list](shopping.csv)
+[Compact ottoman](https://techmore.github.io/apex-fold/) · [Standard assembly](https://techmore.github.io/apex-fold/#standard) · [Build kit](Apex-02.zip) · [Printable workshop guide](guide.pdf) · [Retail list](shopping.csv)
+
+The studio opens on the closed Short prototype. Press Play to unfold it, or select Exit to explore the standard assembly.
 
 A 15-piece folding wheel frame with an optional sliding-seat module. The bare core frame measures 594 × 1000 × 715 mm upright and 594 × 1000 × 420 mm folded, excluding hardware. Remove equipment first. Two pivot bolts stay installed. Four additional bolts lock the frame in either position. Read the guide before building.
 
