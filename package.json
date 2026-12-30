@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "playwright-core": "^1.66.1",
+    "three": "^0.171.0"
+  }
+}
