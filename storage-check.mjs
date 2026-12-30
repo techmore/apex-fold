@@ -3,7 +3,7 @@ import {parts,extras} from './model.js'
 import {pose,bays,shellBoxes,loose,fabricPieces} from './storage.js'
 const eps=.6,Q=Math.PI/2
 // Oriented boxes: center, three axes, half sizes.
-const make=(b,at=[0,0,0],rx=0,ry=0,pivot=[0,0,0])=>{
+export const make=(b,at=[0,0,0],rx=0,ry=0,pivot=[0,0,0])=>{
 let turn=([x,y,z])=>{let c=Math.cos(rx),s=Math.sin(rx);[y,z]=[y*c-z*s,y*s+z*c];c=Math.cos(ry);s=Math.sin(ry);return [x*c+z*s,y,-x*s+z*c]}
 let mid=[0,2,4].map((i,k)=>(b[i]+b[i+1])/2-pivot[k]);return {c:turn(mid).map((v,k)=>v+at[k]+pivot[k]),a:[[1,0,0],[0,1,0],[0,0,1]].map(turn),h:[0,2,4].map(i=>(b[i+1]-b[i])/2)}}
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
@@ -14,7 +14,7 @@ let l=Math.hypot(...n);if(l<1e-6)continue
 let r=o=>o.h.reduce((s,h,i)=>s+h*Math.abs(dot(o.a[i],n)),0)
 if(Math.abs(dot(d,n))/l>=(r(p)+r(q))/l-eps)return false}
 return true}
-const boxOf=({axis,w,h,t},[x,y,z])=>axis=='S'?[x,x+t,y,y+h,z,z+w]:axis=='H'?[x,x+w,y,y+t,z,z+h]:[x,x+w,y,y+h,z,z+t]
+export const boxOf=({axis,w,h,t},[x,y,z])=>axis=='S'?[x,x+t,y,y+h,z,z+w]:axis=='H'?[x,x+w,y,y+t,z,z+h]:[x,x+w,y,y+h,z,z+t]
 const wood=[...parts,...extras].flatMap(p=>Array.from({length:p.q},(_,j)=>{
 let at=[...(p.copies?p.copies[j]:p.pos)];if(j&&!p.copies)at[0]=-at[0]-p.t;if(p.id=='E')at[2]+=245
 return {name:p.id+j,swing:'FGHI'.includes(p.id),box:boxOf(p,at)}}))
@@ -36,7 +36,7 @@ out.push({group:'tub',name:'tub',...make(loose.tub,p.tub)})
 for(let [n,b] of Object.entries(shellBoxes))out.push({group:'shell',name:n,...make(b,p.shell,0,p.shell[3])})
 out.push({group:'shell',name:'cushion',...make([-355,355,470,530,-815,815],p.shell,0,p.shell[3])})
 return out}
-function clashes(list){let bad=[];for(let i=0;i<list.length;i++)for(let j=0;j<i;j++)if(list[i].group!==list[j].group&&hit(list[i],list[j]))bad.push(list[j].name+' / '+list[i].name);return bad}
+export function clashes(list){let bad=[];for(let i=0;i<list.length;i++)for(let j=0;j<i;j++)if(list[i].group!==list[j].group&&hit(list[i],list[j]))bad.push(list[j].name+' / '+list[i].name);return bad}
 if(process.argv[1].endsWith('storage-check.mjs')){
 let fails=new Map()
 for(let i=0;i<=4000;i++)for(let c of clashes(bodies(i/40)))fails.set(c,[...(fails.get(c)||[]),i/40])

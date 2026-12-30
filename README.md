@@ -37,6 +37,27 @@ The shell is a cosmetic cover. Do not sit, stand or load it. Cut list, fabric la
 
 For recording, set `#storageProgress` (0–100) and dispatch an `input` event, or call `apexStorage.set(45)`. The second form draws that exact position before returning. Each stage covers 10 points.
 
+## Short footprint prototype
+
+An opt-in concept for a shorter stored size. Open **Store as ottoman**, then choose **Short · prototype**. The standard layout stays the default, with its own costs, video and cut files.
+
+| Closed cover | Standard | Short prototype |
+|---|---|---|
+| Size, mm | 710 × 1630 × 530 | 690 × 1135 × 625 |
+| Floor area | 1.16 m² | 0.78 m², 32% less |
+| Volume | 0.61 m³ | 0.49 m³, 20% less |
+
+- **How it shortens:** a narrower seat base slides 495 mm into the folded frame, between the pedal ledges. The compact seat stays on its sliders. Wheel, pedals, cables and seat all go inside.
+- **New or changed parts:** seat base S, T, U, V and W, two rail guides X, two extra holes in each A rail, and larger holes in E. K, L and M are not used.
+- **Captive hardware:** four base bolts and four pedal deck knobs can stay on the rig. The four arm locks keep loose bolts, spacers and locknuts.
+- **Cover:** two identical hinged halves and a separate lid. They fold flat for storage and stand on the floor, not on the rig.
+
+This has not been built, load tested or reviewed by an engineer. The base has four bolts instead of eight, and a narrower body. Do not sit on it before a qualified builder has checked and tested it. Files are in `Prototype-short/` in the build kit. Start with `READ-FIRST.txt`. Do not drill both base patterns in one rail.
+
+`node short-check.mjs` checks 4,001 positions for overlaps, plus device limits, bolt alignment, closed size and cutting layouts. It uses simplified solid shapes and does not check strength, tolerances or real hardware.
+
+For recording, use `apexStorage.set(45, {layout: 'short', inside: false})`. Use `layout: 'standard'` to go back.
+
 ## Device fit
 
 `Device-templates/` holds full-size drill patterns for the Logitech G923 wheel and pedals, redrawn from [Logitech's published templates](https://support.logi.com/hc/en-gb/articles/360051038494-Mounting-templates-for-the-G923-racing-wheel). Bolt guidance for Fanatec comes from [Fanatec](https://www.fanatec.com/eu/en/explorer/products/pedals/bolts-to-mount-csl-dd-gt-dd-pro-csl-pedals/) and clamp limits for the MOZA R5 from [MOZA](https://support.mozaracing.com/en/support/solutions/articles/70000668745-moza-r5-wheel-base-support). Neither gives a full hole pattern there, so no template is supplied. Fit guidance is not a load rating.
@@ -49,7 +70,7 @@ This is an untested prototype inspired by the Mich Projects storage rig. No load
 
 ## Development
 
-Run `npm ci` and `node build.mjs` to rebuild index.html. Run `python3 sweep.py` to check the frame and `node storage-check.mjs` to check storage. If you edit dimensions, update the independent test cases too. Use Download build kit and Print guide to regenerate the ZIP and PDF. The shopping CSV is included in the ZIP.
+Run `npm ci` and `node build.mjs` to rebuild index.html. Run `python3 sweep.py` to check the frame `node storage-check.mjs` to check storage and `node short-check.mjs` to check the short prototype. If you edit dimensions, update the independent test cases too. Use Download build kit and Print guide to regenerate the ZIP and PDF. The shopping CSV is included in the ZIP.
 
 ## Hand-cut corners
 
@@ -64,3 +85,9 @@ When changing part geometry, run `node templates.mjs` with Chrome installed befo
 Choose **Store as ottoman** and select a finish to inspect a packed build. **See inside** reveals the bays. **Unpack** reverses the animation. The flat cover removes the thick foam, piping and buttons. It uses the same CNC panels and about 50 mm less height. Neither cover supports a person.
 
 [Flat shopping list](Flat-shopping.csv) · [Tufted shopping list](Tufted-shopping.csv). Both use the default olive wood finish and include only the compact seat. Edit prices in Costs to export your own totals. The guide includes an offcut plan for three sticks of 38 mm square timber.
+
+[Preview the closed prototype](https://techmore.github.io/apex-fold/#short) · [51-second packing animation](https://techmore.github.io/apex-fold/short.mp4) · [Short flat shopping list](Short-Flat.csv) · [Short tufted shopping list](Short-Tufted.csv)
+
+In **Fit**, choose the layout and open **Will my gear fit?** Enter the packed dimensions including padding. A passing size check only compares the bounding boxes. Verify the entire loading path and usable clearance in person. The short option appears in Storage only. Assembly and the original video describe the standard rig.
+
+The short pedal deck moves 250 mm, so the two nearest insert centers on each ledge are only 10 mm apart. Check insert bore size, flanges, retention and required wood margins before drilling. Do not use an unverified insert layout. The prototype remains a dimensional study. The short STL files are scale models only.

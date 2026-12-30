@@ -64,6 +64,8 @@ let d=head+poly(outline)
 let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'mm" height="'+h+'mm" viewBox="0 0 '+w+' '+h+'"><g fill="none" stroke="black" stroke-width=".1"><path d="'+svgPath(outline,h)+'"/>'
 for(let [x,y,b] of holes){d+=circle(x,y,b);svg+='<circle cx="'+x+'" cy="'+(h-y)+'" r="'+b/2+'"/>'}
 return [d+tail,svg+'</g></svg>']}
+// DXF text for any outline with bulge arcs, used by the short prototype.
+export const dxfText=(items)=>head+items.map(([outline,holes])=>poly(outline)+holes.map(h=>circle(...h)).join('')).join('')+tail
 // Plain rectangles for the optional ottoman.
 export const partsPanel=(w,h)=>drawing({w,h,holes:[],outline:profile(w,h)})
 function savePanels(list,prefix=''){

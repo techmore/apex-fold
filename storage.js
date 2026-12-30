@@ -19,16 +19,25 @@ export const bays=[
 {id:'seat',name:'Folded seat + adapter',max:[460,510,275],at:[0,175,-235],ref:'Needs a compact folding seat. A recliner does not fit'},
 {id:'pedals',name:'Pedals, stood on edge',max:[450,175,420],at:[0,15,283],ref:'G923 set is listed at 428.5 × 167 × 311'},
 {id:'tub',name:'Cables and fixings tub',max:[270,330,150],at:[0,265,540],ref:'Cables, power supply, tools and spare fixings'}]
-const smooth=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}
-const span=(t,a,b)=>Math.min(1,Math.max(0,(t-a)/(b-a)))
+export const smooth=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}
+export const span=(t,a,b)=>Math.min(1,Math.max(0,(t-a)/(b-a)))
 // Points are [x,y,z,rotation]. Each leg eases in and out. Time is shared by leg length.
-function along(points,t){
+export function along(points,t){
 if(t<=0)return points[0]; if(t>=1)return points.at(-1)
 let len=points.slice(1).map((p,i)=>120+Math.hypot(p[0]-points[i][0],p[1]-points[i][1],p[2]-points[i][2])+180*Math.abs((p[3]||0)-(points[i][3]||0))),d=t*len.reduce((a,b)=>a+b)
 for(let i=0;;i++){if(d<=len[i]||i===len.length-1){let k=smooth(d/len[i]);return points[i+1].map((v,j)=>(points[i][j]||0)+(v-(points[i][j]||0))*k)}d-=len[i]}}
 const Q=Math.PI/2,H=480
 // Lock bolts: [y,z] through F and J, upright then folded.
 const locks=[[360,80,200,100],[245,260,380,215]]
+// Four lock bolts and their nuts, out to the tub and back into the folded holes.
+export function lockBolts(out_,back_,floor){
+let bolts=[]
+for(let s of [-1,1])locks.forEach(([y,z,y2,z2],i)=>{for(let nut of [false,true]){
+let face=nut?262:297,off=nut?180:400,k=(s+1)+i,box=[-835+k*30+(nut?12:0),floor+22,nut?720:780],d=.05*k
+let out=[[s*face,y,z],[s*off,y,z],[s*off,y,-120],[-600,360,-120],[box[0],300,box[2]],box]
+let back=[box,[box[0],505,box[2]],[s*off,505,z2],[s*off,y2,z2],[s*face,y2,z2]]
+bolts.push({s,nut,at:back_>0?along(back,span(back_,d,d+.85)):along(out,span(out_,d,d+.85))})}})
+return bolts}
 export function pose(progress){
 let p=Math.min(100,Math.max(0,+progress||0))/10,f=stages.map((_,i)=>span(p,i,i+1)),lift=1-smooth(f[0]),floor=-19*lift
 let wheel=f[8]>0?along([[-720,0,120],[-720,H,120],[0,H,-525],[0,94,-525]],span(f[8],0,.6)):along([[0,715,40],[0,775,40],[-720,775,120],[-720,floor,120]],span(f[1],0,.5))
@@ -38,12 +47,7 @@ let slide=80*smooth(span(f[2],0,.4))
 let seat=f[6]>.42?along([[0,277,775],[0,H,775],[0,H,10],[0,175,10]],span(f[6],.42,1)):[0,277,695+slide]
 let tub=along([[-760,floor,650],[-760,H,650],[0,H,540],[0,265,540]],span(f[8],.6,1))
 let shell=along([[0,-15+floor,-1030,Q],[0,460,-1030,Q],[0,460,230,Q],[0,460,230,0],[0,0,230,0]],f[9])
-let bolts=[]
-for(let s of [-1,1])locks.forEach(([y,z,y2,z2],i)=>{for(let nut of [false,true]){
-let face=nut?262:297,off=nut?180:400,k=(s+1)+i,box=[-835+k*30+(nut?12:0),floor+22,nut?720:780],d=.05*k
-let out=[[s*face,y,z],[s*off,y,z],[s*off,y,-120],[-600,360,-120],[box[0],300,box[2]],box]
-let back=[box,[box[0],505,box[2]],[s*off,505,z2],[s*off,y2,z2],[s*face,y2,z2]]
-bolts.push({s,nut,at:f[5]>0?along(back,span(f[5],d,d+.85)):along(out,span(f[3],d,d+.85))})}})
+let bolts=lockBolts(f[3],f[5],floor)
 return {progress:p*10,stage:Math.ceil(p-1e-9),lift,fold:smooth(f[4]),back:smooth(span(f[2],.4,1)),wheel,pedals,rest,seat,tub,shell,bolts,loose:f[3]>0&&f[5]<1}}
 // Simple solids used for drawing the shell and for collision checks: [x0,x1,y0,y1,z0,z1].
 // The shell origin is the middle of its footprint.
@@ -85,8 +89,8 @@ export const stowItems=[
 ['Compact folding seat · allowance replacing recliner',1,110,''],
 ['Seat adapter bolts and washers · allowance',1,8,'']]
 export const stowTotal=()=>stowItems.reduce((n,[,q,v])=>n+q*v,0).toFixed(2)
-const svg=(w,h,body,font=46)=>'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" style="width:100%;max-height:64mm" font-family="sans-serif" font-size="'+font+'">'+body+'</svg>'
-const block=(x,y,w,h,t,fill='#efe4d3',sub='',small=80)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'" stroke="#6b5136" stroke-width="4"/><text x="'+(x+w/2)+'" y="'+(y+h/2+(sub?-8:16))+'" text-anchor="middle">'+t+'</text>'+(sub?'<text x="'+(x+w/2)+'" y="'+(y+h/2+84)+'" text-anchor="middle" font-size="'+small+'">'+sub+'</text>':'')
+export const svg=(w,h,body,font=46)=>'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" style="width:100%;max-height:64mm" font-family="sans-serif" font-size="'+font+'">'+body+'</svg>'
+export const block=(x,y,w,h,t,fill='#efe4d3',sub='',small=80)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'" stroke="#6b5136" stroke-width="4"/><text x="'+(x+w/2)+'" y="'+(y+h/2+(sub?-8:16))+'" text-anchor="middle">'+t+'</text>'+(sub?'<text x="'+(x+w/2)+'" y="'+(y+h/2+84)+'" text-anchor="middle" font-size="'+small+'">'+sub+'</text>':'')
 // Fabric laid lengthwise from left to right, 1370 mm usable width.
 export const fabricPieces=[['Top',0,0,1824,904],['Long side',1830,0,1670,515],['Long side',1830,520,1670,515],['Short side',3506,0,750,515],['Short side',3506,520,750,515]]
 export const fabricPlan=()=>svg(4640,1440,'<rect x="20" y="20" width="4572" height="1370" fill="#fbfaf7" stroke="#999" stroke-width="4" stroke-dasharray="18 12"/>'+fabricPieces.map(([n,x,y,w,h])=>block(x+20,y+20,w,h,n,'#efe4d3',w+' × '+h)).join('')+'<text x="40" y="1330">5 yd × 54 in fabric · sizes in mm</text>',100)

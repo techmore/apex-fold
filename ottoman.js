@@ -35,13 +35,17 @@ let shelf=group(),rest=group(),tub=group();solid(shelf,ply,loose.shelf);solid(re
 let grey=material(0x5d6550,.7);for(let b of [[-135,135,0,5,0,330],[-135,-131,5,96,0,330],[131,135,5,96,0,330],[-131,131,5,96,0,4],[-131,131,5,96,326,330]])solid(tub,grey,b,1.5)
 for(let [x,z,r] of [[-62,235,48],[58,245,44]])for(let i=0;i<4;i++)mesh(new T.TorusGeometry(r+i%2*4,4.5,10,48),i%3?black:accent,tub,x,58+i*8,z).rotation.x=Math.PI/2
 return {shelf,rest,tub,solid}}
-export function makeShell(mesh,box,solid,ply){
-let shell=group()
+// Shared upholstery look for the shell and the short prototype's cover.
+export function makeCloth(){
 let weave=texture(canvas(128,128,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);for(let y=0;y<h;y+=4)for(let x=0;x<w;x+=4){let v=226+((x*13+y*29+(x*y)%37)%24);c.fillStyle='rgb('+v+','+v+','+(v-5)+')';c.fillRect(x+((y/4)%2)*2,y,3,3)}}))
 weave.wrapS=weave.wrapT=T.RepeatWrapping
 let map=k=>{let t=weave.clone();t.repeat.set(k,k);t.needsUpdate=true;return t}
-let side=new T.MeshStandardMaterial({color:0xc4b196,map:map(1/90),bumpMap:map(1/90),bumpScale:.8,roughness:.95}),top=side.clone(),trim=material(0x9a6239,.6),inner=ply.clone()
+let side=new T.MeshStandardMaterial({color:0xc4b196,map:map(1/90),bumpMap:map(1/90),bumpScale:.8,roughness:.95}),top=side.clone(),trim=material(0x9a6239,.6)
 top.map=top.bumpMap=weave.clone();top.map.repeat.set(9,9);top.map.needsUpdate=true
+return {side,top,trim}}
+export function makeShell(mesh,box,solid,ply){
+let shell=group()
+let {side,top,trim}=makeCloth(),inner=ply.clone()
 let round=(w,d,r)=>{let s=new T.Shape(),x=w/2,z=d/2;s.moveTo(-x+r,-z);s.lineTo(x-r,-z);s.absarc(x-r,-z+r,r,-Math.PI/2,0);s.lineTo(x,z-r);s.absarc(x-r,z-r,r,0,Math.PI/2);s.lineTo(-x+r,z);s.absarc(-x+r,z-r,r,Math.PI/2,Math.PI);s.lineTo(-x,-z+r);s.absarc(-x+r,-z+r,r,Math.PI,Math.PI*1.5);return s}
 let ring=round(708,1628,20);ring.holes.push(round(690,1610,1))
 let cloth=mesh(new T.ExtrudeGeometry(ring,{depth:455,bevelEnabled:false,curveSegments:8}),side,shell,0,470,0);cloth.rotation.x=Math.PI/2
