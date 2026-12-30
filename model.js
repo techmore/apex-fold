@@ -1,13 +1,14 @@
 import * as T from 'three'
 import {STLExporter} from 'three/addons/exporters/STLExporter.js'
-export const parts=[], pairs=(a,b,d=4.5)=>a.flatMap(u=>b.map(v=>[u,v,d]))
+import {devices} from './fit.js'
+export const parts=[], extras=[], pairs=(a,b,d=4.5)=>a.flatMap(u=>b.map(v=>[u,v,d]))
 // Each face uses positive world axes. Depth is measured from the starting corner.
-function add(name,q,w,h,t,axis,pos,holes,step,away){
-const s=new T.Shape();s.moveTo(0,0);s.lineTo(w,0);s.lineTo(w,h);s.lineTo(0,h);s.closePath()
+function add(name,q,w,h,t,axis,pos,holes,step,away,outline=[[0,0],[w,0],[w,h],[0,h]],list=parts){
+const s=new T.Shape(outline.map(([x,y])=>new T.Vector2(x,y)))
 for(let [u,v,d] of holes){let path=new T.Path();for(let k=0;k<48;k++){let a=(k+.32)*Math.PI/24;path[k?"lineTo":"moveTo"](u+d/2*Math.cos(a),v+d/2*Math.sin(a))}path.closePath();s.holes.push(path)}
 let geo=new T.ExtrudeGeometry(s,{depth:t,bevelEnabled:false,curveSegments:20})
 const mat=axis=='S'?new T.Matrix4().makeRotationY(-Math.PI/2).setPosition(t,0,0):axis=='H'?new T.Matrix4().makeRotationX(Math.PI/2).setPosition(0,t,0):new T.Matrix4()
-parts.push({id:String.fromCharCode(65+parts.length),name,q,w,h,t,axis,pos,holes,step,away,geo,mat})}
+list.push({id:String.fromCharCode(65+parts.length+extras.length),name,q,w,h,t,axis,pos,holes,step,away,outline,geo,mat})}
 add('Side rail',2,1000,140,15,'S',[250,0,-550],[...pairs([7.5],[30,100]),...pairs([872,915,970],[7.5]),...pairs([75,245,445],[60]),...pairs([620,820],[35,105],9)],1,[165,0,0])
 add('Rear tie',1,500,140,15,'V',[-250,0,-550],[],1,[0,0,-190])
 add('Entry tie',1,500,160,15,'H',[-250,0,290],[],1,[0,0,165])
@@ -18,32 +19,53 @@ add('Wheel brace',1,564,120,15,'V',[-282,580,40],[],5,[0,100,-180])
 add('Deck cleat',2,245,38,38,'S',[244,662,55],[],5,[135,180,100])
 add('Wheel deck',1,594,260,15,'H',[-297,700,40],pairs([34,560],[76,176,236]),6,[0,305,0])
 add('Pivot cheek',2,260,410,15,'S',[265,0,40],[...pairs([30,230],[35,105],9),[130,290,9],[40,360,9],[220,245,9],[60,200,9],[175,380,9]],4,[275,0,0])
+// Seat module. z=310 leaves 10 mm behind the pivot cheeks. Seat and caster holes are marked from purchased parts.
+add('Seat side',2,700,250,15,'S',[265,0,310],[...pairs([40,110],[45,105],9),...pairs([162.5,379.5,692.5],[40,125,210])],6,[150,0,170],undefined,extras)
+add('Seat bulkhead',3,530,250,15,'V',[-265,0,465],[],6,[0,0,260],undefined,extras)
+extras[1].copies=[[-265,0,465],[-265,0,682],[-265,0,995]]
+add('Seat platform',1,560,550,15,'H',[-280,250,460],[...pairs([7.5,552.5],[60,275,490]),...pairs([100,280,460],[12.5,229.5,542.5])],6,[0,230,260],undefined,extras)
+add('Ledge extension',2,100,38,38,'S',[212,41,-50],[],6,[70,150,0],undefined,extras)
+const head='0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n',tail='0\nENDSEC\n0\nEOF\n'
+const poly=pts=>'0\nLWPOLYLINE\n100\nAcDbEntity\n8\nOUTSIDE\n100\nAcDbPolyline\n90\n'+pts.length+'\n70\n1\n'+pts.map(([x,y])=>'10\n'+x+'\n20\n'+y+'\n').join('')
+const circle=(x,y,b)=>'0\nCIRCLE\n100\nAcDbEntity\n8\nDRILL\n100\nAcDbCircle\n10\n'+x+'\n20\n'+y+'\n30\n0\n40\n'+b/2+'\n'
+const guideline=(a,b,c,d)=>'0\nLINE\n100\nAcDbEntity\n8\nREFERENCE\n100\nAcDbLine\n10\n'+a+'\n20\n'+b+'\n30\n0\n11\n'+c+'\n21\n'+d+'\n31\n0\n'
 export function saveParts(){
+let folder='Seat-module/',core=savePanels(parts),opt=savePanels(extras,folder)
+opt[folder+'seat-sheet-1220x1220.dxf']=nest(true)['sheet-2440x1220.dxf']
+return {...nest(),...core,...opt,...saveTemplates()}}
+export function saveTemplates(){
+let out={}
+for(let {file,half,rows} of devices.filter(d=>d.file)){
+let m=20,w=half*2+m*2,h=rows.length===1?80:Math.max(...rows)+m*2,holes=[-1,1].flatMap(s=>rows.map(r=>[w/2+s*half,rows.length===1?60:m+r,8])),base='Device-templates/'+file
+out[base+'.dxf']=head+holes.map(a=>circle(...a)).join('')+guideline(w/2,0,w/2,h)+tail
+out[base+'.svg']='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'mm" height="'+h+'mm" viewBox="0 0 '+w+' '+h+'"><g fill="none" stroke="black" stroke-width=".2"><rect x=".1" y=".1" width="'+(w-.2)+'" height="'+(h-.2)+'"/><path stroke-dasharray="6 2" d="M'+w/2+' 0V'+h+'"/>'+holes.map(([x,y,d])=>'<circle cx="'+x+'" cy="'+(h-y)+'" r="'+d/2+'"/><path d="M'+(x-7)+' '+(h-y)+'h14M'+x+' '+(h-y-7)+'v14"/>').join('')+'<path d="M'+(w/2-50)+' '+(h/2)+'h100m0-3v6m-100-6v6"/></g><g font-family="sans-serif" font-size="5" text-anchor="middle"><text x="'+w/2+'" y="'+(h/2-5)+'">Check: this line is 100 mm</text><text x="'+w/2+'" y="'+(h/2+10)+'">'+file.replaceAll('-',' ')+' / 8 mm holes</text></g></svg>'}
+return out}
+function drawing({w,h,holes,outline}){
+let d=head+poly(outline)
+let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'mm" height="'+h+'mm" viewBox="0 0 '+w+' '+h+'"><g fill="none" stroke="black" stroke-width=".1"><path d="M'+outline.map(([x,y])=>x+' '+(h-y)).join('L')+'Z"/>'
+for(let [x,y,b] of holes){d+=circle(x,y,b);svg+='<circle cx="'+x+'" cy="'+(h-y)+'" r="'+b/2+'"/>'}
+return [d+tail,svg+'</g></svg>']}
+function savePanels(list,prefix=''){
 let out={},csv='ID,Part,Qty,Length U mm,Width V mm,Thickness mm,Material\n',drill='ID,U mm,V mm,Diameter mm\n'
-for(let p of parts){
+for(let p of list){
 let {id,name,q,w,h,t,holes,geo}=p,base=id+'-'+name.replaceAll(' ','-')
 csv+=[id,name,q,w,h,t,t==38?'Solid timber':'Plywood'].join(',')+'\n'
-let d='0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLWPOLYLINE\n100\nAcDbEntity\n8\nOUTSIDE\n100\nAcDbPolyline\n90\n4\n70\n1\n'
-for(let [x,y] of [[0,0],[w,0],[w,h],[0,h]])d+='10\n'+x+'\n20\n'+y+'\n'
-let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'mm" height="'+h+'mm" viewBox="0 0 '+w+' '+h+'"><g fill="none" stroke="black" stroke-width=".1"><rect width="'+w+'" height="'+h+'"/>'
-for(let [x,y,b] of holes){
-drill+=[id,x,y,b].join(',')+'\n'
-d+='0\nCIRCLE\n100\nAcDbEntity\n8\nDRILL\n100\nAcDbCircle\n10\n'+x+'\n20\n'+y+'\n30\n0\n40\n'+b/2+'\n'
-svg+='<circle cx="'+x+'" cy="'+(h-y)+'" r="'+b/2+'"/>'}
-out['DXF/'+base+'.dxf']=d+'0\nENDSEC\n0\nEOF\n'
-out['SVG/'+base+'.svg']=svg+'</g></svg>'
+let [dxf,svg]=drawing(p)
+for(let [x,y,b] of holes)drill+=[id,x,y,b].join(',')+'\n'
+out[prefix+'DXF/'+base+'.dxf']=dxf;out[prefix+'SVG/'+base+'.svg']=svg
 let mesh=new T.Mesh(geo);mesh.scale.setScalar(.1);mesh.updateMatrixWorld()
-out['STL-1-10/'+base+'.stl']=new Uint8Array(new STLExporter().parse(mesh,{binary:true}).buffer)}
-return {...nest(),...out,'cut-list.csv':csv,'drill-map.csv':drill}}
-function nest(){
+out[prefix+'STL-1-10/'+base+'.stl']=new Uint8Array(new STLExporter().parse(mesh,{binary:true}).buffer)}
+return {...out,[prefix+'cut-list.csv']:csv,[prefix+'drill-map.csv']:drill}}
+function nest(seat){
 const spots=[[0,20,20],[0,1040,20],[5,20,180,1],[5,740,180,1],[8,1460,180],[1,20,460],[2,540,460],[6,1060,460],[4,1660,460],[9,20,650],[9,300,650]]
-let d='0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n',svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2440 1220" width="2440mm" height="1220mm"><rect width="2440" height="1220" fill="#f1eadc" stroke="#333"/>'
+if(seat)spots.splice(0,spots.length,[10,20,20],[10,20,290],[11,740,20,1],[12,20,560],[11,600,570],[11,600,840])
+const all=[...parts,...extras]
+let d=head,svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2440 1220" width="2440mm" height="1220mm"><rect width="2440" height="1220" fill="#f1eadc" stroke="#333"/>'
 for(let [i,x,y,rot] of spots){
-let p=parts[i],w=rot?p.h:p.w,h=rot?p.w:p.h
-d+='0\nLWPOLYLINE\n100\nAcDbEntity\n8\nOUTSIDE\n100\nAcDbPolyline\n90\n4\n70\n1\n'
-for(let [a,b] of [[x,y],[x+w,y],[x+w,y+h],[x,y+h]])d+='10\n'+a+'\n20\n'+b+'\n'
+let p=all[i],w=rot?p.h:p.w,h=rot?p.w:p.h
+d+=poly(p.outline.map(([u,v])=>rot?[x+p.h-v,y+u]:[x+u,y+v]))
 svg+='<rect x="'+x+'" y="'+(1220-y-h)+'" width="'+w+'" height="'+h+'" fill="#fffcf6" stroke="#222" stroke-width="3"/><text font-family="sans-serif" font-size="32" x="'+(x+32)+'" y="'+(1230-y-h/2)+'">'+p.id+'   '+w+' × '+h+'</text>'
 for(let [u,v,b] of p.holes){let a=x+(rot?p.h-v:u),c=y+(rot?u:v)
-d+='0\nCIRCLE\n100\nAcDbEntity\n8\nDRILL\n100\nAcDbCircle\n10\n'+a+'\n20\n'+c+'\n30\n0\n40\n'+b/2+'\n'
+d+=circle(a,c,b)
 svg+='<circle cx="'+a+'" cy="'+(1220-c)+'" r="'+b/2+'" fill="#ed572b"/>'}}
-return {'sheet-2440x1220.dxf':d+'0\nENDSEC\n0\nEOF\n','layout-reference.svg':svg+'<text x="35" y="90" font-size="41" font-family="sans-serif">APEX 02   /   2440 × 1220 × 16 mm   /   Layout only</text></svg>'}}
+return {'sheet-2440x1220.dxf':d+tail,'layout-reference.svg':svg+'<text x="35" y="90" font-size="41" font-family="sans-serif">APEX 02   /   2440 × 1220 × 15 mm   /   Layout only</text></svg>'}}
