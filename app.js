@@ -6,17 +6,21 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {zipSync,strToU8} from 'fflate'
 import {parts,extras,saveParts,saveTemplates} from './model'
 import {steps,notes} from './notes'
-const $=id=>document.getElementById(id),stage=$('stage'),scene=new T.Scene(),cam=new T.PerspectiveCamera(30,1,1,15000),r=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+import {boardMaterials,canvas,material,visual} from './look'
+import {makeSeat} from './seat'
+import {makeRoom} from './room'
+import {finishes,finish,finishIndex,setFinish,options,finishItems,finishTotal,finishNotes} from './finish'
+const $=id=>document.getElementById(id),stage=$('stage'),scene=new T.Scene(),cam=new T.PerspectiveCamera(30,1,40,16000),r=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
 stage.prepend(r.domElement);r.setPixelRatio(Math.min(devicePixelRatio,2))
 const ctl=new OrbitControls(cam,r.domElement);ctl.enableDamping=true;ctl.minDistance=480;ctl.maxDistance=7000
-scene.add(new T.HemisphereLight(0xfffaff,0xd4cabb,1.8))
-let sun=new T.DirectionalLight(0xfff5e1,2.05);sun.position.set(4,8,3);scene.add(sun)
-let fill=new T.DirectionalLight(0xe6f2ff,.8);fill.position.set(-4,3,-5);scene.add(fill)
-const tex=document.createElement('canvas');tex.width=1024;tex.height=512
-let c=tex.getContext('2d');c.fillStyle='#dfb37f';c.fillRect(0,0,1024,512)
-for(let i=0;i<4600;i++){let x=Math.random()*1200-200,y=Math.random()*512;c.strokeStyle=i%2?'#693e1715':'#fff7da26';c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+130,y+Math.sin(y/25)*8,x+Math.random()*550,y+3);c.stroke()}
-let grain=new T.CanvasTexture(tex);grain.colorSpace=T.SRGBColorSpace;grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.repeat.set(1/650,1/360)
-const material=color=>new T.MeshStandardMaterial({color,roughness:.65}),wood=new T.MeshStandardMaterial({map:grain}),edge=material(0xbd8b58),ink=material(0x24282b),black=material(0x111415),steel=material(0x858e90),accent=material(0xff5119)
+r.toneMapping=T.NeutralToneMapping;r.toneMappingExposure=1.02;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.shadowMap.autoUpdate=false
+let pm=new T.PMREMGenerator(r);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.42;pm.dispose()
+scene.add(new T.HemisphereLight(0xfffaf2,0xc9b59d,.85))
+let sun=new T.DirectionalLight(0xfff5e8,2.4);sun.position.set(1900,2700,1500);sun.target.position.set(0,250,150);scene.add(sun,sun.target)
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=3;sun.shadow.radius=5;Object.assign(sun.shadow.camera,{left:-2200,right:2200,top:2000,bottom:-1700,near:200,far:8000})
+let fill=new T.DirectionalLight(0xe4ecf5,.5);fill.position.set(-4,3,-5);scene.add(fill)
+const ink=material(0x24282b),black=material(0x151718,.5),steel=material(0x9a9fa0,.38,.65),accent=material(0x9c7a55),cue=material(0xef5826),zinc=material(0xb4b7b6,.35,.75)
 function mesh(g,m,parent,x=0,y=0,z=0){let a=new T.Mesh(g,m);parent.add(a);a.position.set(x,y,z);return a}
 let panels=[],gear=[],pick=null
 const allParts=[...parts,...extras]
@@ -24,15 +28,17 @@ for(let p of allParts)for(let j=0;j<p.q;j++){
 let root=new T.Group(),[x,y,z]=p.copies?p.copies[j]:p.pos,s=j&&!p.copies?-1:1
 if(s<0)x=-x-p.t
 scene.add(root)
-let board=mesh(p.geo,[wood,edge],root);board.applyMatrix4(p.mat)
-let line=new T.LineSegments(new T.EdgesGeometry(p.geo,38),new T.LineBasicMaterial({color:0x62462e,transparent:true,opacity:.52}));board.add(line)
+let skin=boardMaterials(p,panels.length),board=mesh(visual(p),[skin.face,skin.edge],root);board.applyMatrix4(p.mat)
 let heads=new T.Group();board.add(heads)
 for(let [u,v,d] of p.holes){
 let side=p.axis=='S'?s:1,depth=side>0?0:p.t
 if((p.id=='A'||p.id=='J'&&v>105)&&d==9)continue
-let head=mesh(new T.CylinderGeometry(d==9?12:4.6,d==9?12:4.6,d==9?2:1,24),ink,heads,u,v,depth-side*.6);head.rotation.x=Math.PI/2;if(p.id=="F"&&d===9)head.material=u===130?ink:accent
-if(d==9){mesh(new T.CylinderGeometry(7.6,7.6,6,6),steel,heads,u,v,depth-side*4).rotation.x=Math.PI/2;mesh(new T.CylinderGeometry(8,8,8,6),ink,heads,u,v,depth+side*(p.id=='F'?36:34)).rotation.x=Math.PI/2}}
-panels.push({p,board,heads,root,start:new T.Vector3(x,y,z),delta:new T.Vector3(p.away[0]*s,...p.away.slice(1))})
+const add=(g,m,z,kind)=>{let o=mesh(g,m,heads,u,v,z);o.rotation.x=Math.PI/2;Object.assign(o.userData,{kind,lock:p.id=='F'&&u!==130});return o}
+if(d!==9){add(new T.CylinderGeometry(4.6,4.6,1,24),ink,depth-side*.6,'screw');continue}
+add(new T.CylinderGeometry(12,12,2,32),zinc,depth-side*.8,'bolt');add(new T.CylinderGeometry(7.5,7.5,5.5,6),zinc,depth-side*4,'hex')
+add(new T.CylinderGeometry(9.5,10.5,8,32),black,depth-side*5.4,'cap')
+add(new T.CylinderGeometry(7.5,7.5,8,6),zinc,depth+side*(p.id=='F'?36:34),'bolt')}
+panels.push({p,board,heads,root,skin,start:new T.Vector3(x,y,z),delta:new T.Vector3(p.away[0]*s,...p.away.slice(1))})
 }
 function box(g,m,w,h,d,x,y,z,b=5){return mesh(new RoundedBoxGeometry(w,h,d,3,b),m,g,x,y,z)}
 function cylinder(g,m,rad,depth,x,y,z){let a=mesh(new T.CylinderGeometry(rad,rad,depth,48),m,g,x,y,z);a.rotation.x=Math.PI/2;return a}
@@ -48,33 +54,36 @@ box(rim,ink,35,135,17,0,-72,0);cylinder(rim,ink,54,28,0,0,0);cylinder(rim,black,
 box(pedals,ink,378,32,290,0,16,160,12);box(pedals,black,356,10,110,0,36,240)
 for(let x of [-117,0,117]){box(pedals,black,68,55,75,x,53,99);box(pedals,steel,24,123,17,x,105,100).rotation.x=-.28;let plate=box(pedals,ink,69,96,13,x,158,93);plate.rotation.x=-.3;for(let y of [-31,-15,1,17,33])box(plate,steel,51,4,2,0,y,7)}
 // Illustrative seat, sliders and side-mounted retractable casters. Not supplier geometry.
-let seat=new T.Group(),casters=[];scene.add(seat)
-for(let x of [-160,160])box(scene,steel,36,12,340,x,271,695,2).name='slider'
-let sliders=scene.children.filter(o=>o.name=='slider')
-for(let x of [-160,160])box(seat,black,30,14,330,x,284,0,2)
-box(seat,ink,470,75,470,0,330,-35,28);for(let x of [-215,215])box(seat,black,70,125,440,x,350,-30,28)
-let back=new T.Group();seat.add(back);back.position.set(0,350,190);back.rotation.x=.22
-box(back,ink,440,610,80,0,300,0,34);box(back,ink,280,190,75,0,660,0,32);for(let x of [-205,205])box(back,black,75,430,125,x,280,-25,30)
-box(back,accent,52,560,4,0,320,-42,1)
+let casters=[],seat=makeSeat(box,mesh,black,steel);scene.add(seat)
+let sliders=[-160,160].map(x=>box(scene,steel,36,12,340,x,271,695,2))
 for(let [x,z] of [[265,-400],[280,900]])for(let s of [-1,1]){
 let g=new T.Group(),arm=new T.Group();scene.add(g);g.position.set(s*x,0,z);g.add(arm)
 box(g,steel,5,100,60,s*3,86,0,1);for(let y of [51,120])mesh(new T.CylinderGeometry(6,6,5,6),ink,g,s*8,y,0).rotation.z=Math.PI/2
-box(arm,accent,44,8,72,s*28,82,0,3);cylinder(arm,steel,7,20,s*32,66,0)
+box(arm,black,44,8,72,s*28,82,0,3);cylinder(arm,steel,7,20,s*32,66,0)
 mesh(new T.CylinderGeometry(30,30,24,40),black,arm,s*32,30,0).rotation.z=Math.PI/2
 casters.push({g,arm})}
-let ground;let shadow=document.createElement('canvas');shadow.width=shadow.height=256;let ctx=shadow.getContext('2d'),grad=ctx.createRadialGradient(128,128,0,128,128,128);grad.addColorStop(0,'#35261166');grad.addColorStop(.7,'#35261120');grad.addColorStop(1,'#35261100');ctx.fillStyle=grad;ctx.fillRect(0,0,256,256)
-ground=mesh(new T.PlaneGeometry(1190,1650),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadow),transparent:true,depthWrite:false}),scene,0,-2,-50);ground.rotation.x=-Math.PI/2
+let shadow=canvas(256,256,ctx=>{let grad=ctx.createRadialGradient(128,128,0,128,128,128);grad.addColorStop(0,'#35261150');grad.addColorStop(.7,'#35261118');grad.addColorStop(1,'#35261100');ctx.fillStyle=grad;ctx.fillRect(0,0,256,256)})
+let ground=mesh(new T.PlaneGeometry(1190,1650),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadow),transparent:true,depthWrite:false}),scene,0,-2,-50);ground.rotation.x=-Math.PI/2
+let home=makeRoom(box,mesh);scene.add(home.room)
+let studio=mesh(new T.PlaneGeometry(9000,9000),new T.ShadowMaterial({opacity:.2}),scene,0,-3,0);studio.rotation.x=-Math.PI/2
+scene.traverse(o=>{if(o.isMesh&&o!==ground){o.receiveShadow=true;o.castShadow=o!==studio&&o.geometry.type!=='PlaneGeometry'||o.parent.parent===home.room&&o.geometry.attributes.position.count>30}})
 const reaches=[0,70,140,245]
 const info=$('info'),time=$('time'),buttons=[...document.querySelectorAll('nav button')]
-let angle=0,goal=0;let tab=0,reach=245,playing=false,lastStep=-1,dist,zoom=1,highlight=material(0xff6929)
+let angle=0,goal=0;let tab=0,reach=245,playing=false,lastStep=-1,dist,zoom=1,highlight=material(0xef7a48)
 function camera(){
 let ratio=stage.clientWidth/stage.clientHeight
 cam.aspect=ratio;cam.updateProjectionMatrix();r.setSize(stage.clientWidth,stage.clientHeight)
 zoom=1;let on=$('seat').checked;dist=Math.max(on?4500:3300,(on?3900:2810)/ratio)
-let dir=[[1.15,.82,1.34],[0,.12,1],[1,.001,0],[0,1,.001]][$('view').selectedIndex]
-ctl.target.set(0,on?300:330,on?200:-30);cam.position.copy(new T.Vector3(...dir).normalize().multiplyScalar(dist)).add(ctl.target);ctl.update()
+let dir=[$('seat').checked?[1.22,.64,1.24]:[1.15,.82,1.34],[0,.12,1],[1,.001,0],[0,1,.001]][$('view').selectedIndex]
+let hero=on&&$('view').selectedIndex===0;ctl.target.set(hero&&ratio>1?-130:0,hero?375:330,on?170:-30);cam.position.copy(new T.Vector3(...dir).normalize().multiplyScalar(dist)).add(ctl.target);ctl.update()
 }
 new ResizeObserver(camera).observe(stage);camera()
+function paint(){
+for(let a of panels)a.skin.apply()
+$('swatches').innerHTML=finishes.map((f,i)=>'<button class="swatch'+(i===finishIndex()?' active':'')+'" aria-pressed='+(i===finishIndex())+' aria-label="'+f.name+'" title="'+f.name+'" style="background:linear-gradient(135deg,'+f.swatch[1]+' 50%,'+f.swatch[0]+' 50%)"></button>').join('')+'<span id=finishname></span>'
+$('swatches').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{setFinish(i);paint();$('swatches').querySelectorAll('button')[i].focus()})
+label();printShop();if(tab===3)show()}
+function label(){$('finishname').textContent=finish().name+' · +$'+finishTotal()}
 $('reset').onclick=()=>{$('view').selectedIndex=0;$('explode').value=0;camera()}
 $('view').onchange=camera
 let lift=0
@@ -88,12 +97,12 @@ const cutTable=list=>'<table><tr><th>Part</th><th>Qty</th><th>U × V × T (mm)</
 const boltText=(d,t)=>d.bolts.map(([m,e,use])=>m+' × '+boltLength(t,e)+' mm, '+use).join('. ')||'Not published in the source checked'
 const deviceTable='<table><tr><th>Device</th><th>Bolts</th><th>Notes</th></tr>'+devices.slice(0,-1).map(d=>'<tr><td>'+d.name+'</td><td>'+boltText(d,15)+'</td><td>'+d.note+'</td></tr>').join('')+'</table>'
 const prose=a=>a.map(([h,t],i)=>'<h3>'+(a===steps?i+1+'. ':'')+h+'</h3><p>'+t+'</p>').join('')
-$('print').innerHTML='<h1>Apex 02 / Cut list</h1>'+table+prose(steps)+'<section><h1>Workshop notes</h1>'+prose(notes)+'</section><section><h1>Seat module</h1>'+cutTable(extras)+prose(seatNotes)+'<h1>Device bolt guide</h1><p>For a 15 mm deck. Recalculate for measured stock.</p>'+deviceTable+'</section>'
+$('print').innerHTML='<h1>Apex 02 / Cut list</h1>'+table+prose(steps)+'<section><h1>Workshop notes</h1>'+prose(notes)+'</section><section><h1>Seat module</h1>'+cutTable(extras)+prose(seatNotes)+'<h1>Device bolt guide</h1><p>For a 15 mm deck. Recalculate for measured stock.</p>'+deviceTable+'</section><section><h1>Home finish guide</h1>'+prose(finishNotes)+'</section>'
 $('paper').onclick=()=>window.print()
 function download(name,data){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 function kit(part){
 let files=saveParts(),z={}
-files['shopping.csv']=prices();files['Workshop.txt']='APEX 02 • OPEN FRAME\n\n'+[...steps,...notes].map(a=>a.join('\n')).join('\n\n')+'\n\nSEAT MODULE\n\n'+seatNotes.map(a=>a.join('\n')).join('\n\n')+'\n\nDEVICE BOLTS FOR A 15 MM DECK\n\n'+devices.slice(0,-1).map(d=>d.name+'\n'+boltText(d,15)+'\n'+d.note+'\n'+d.url).join('\n\n')
+files['shopping.csv']=shoppingCsv();files['Workshop.txt']='APEX 02 • OPEN FRAME\n\n'+[...steps,...notes].map(a=>a.join('\n')).join('\n\n')+'\n\nSEAT MODULE\n\n'+seatNotes.map(a=>a.join('\n')).join('\n\n')+'\n\nDEVICE BOLTS FOR A 15 MM DECK\n\n'+devices.slice(0,-1).map(d=>d.name+'\n'+boltText(d,15)+'\n'+d.note+'\n'+d.url).join('\n\n')+'\n\nHOME FINISH GUIDE\n\n'+finishNotes.map(a=>a.join('\n')).join('\n\n')
 for(let [k,v] of Object.entries(files))if(!part||k.endsWith('.csv')||k.endsWith('.txt')||k.includes('/'+part.id+'-'))z[k]=typeof v=='string'?strToU8(v):v
 download('Apex-02-'+(part?part.id:'build-kit')+'.zip',zipSync(z))}
 $('pack').onclick=()=>kit()
@@ -108,7 +117,7 @@ $('reach').onchange=e=>{reach=reaches[e.target.selectedIndex];if(+time.value<3)g
 info.innerHTML='<h2>Cut list</h2><p>Choose a part to highlight both copies where paired. All sizes in mm.</p>'+allParts.map(p=>(p===extras[0]?'<h3>Seat module</h3>':'')+'<button class="part '+(p===pick?'active':'')+'">'+p.id+' &nbsp; '+p.name+' × '+p.q+'<small>'+p.w+' × '+p.h+' × '+p.t+' · '+(p.t==38?'Timber':'Ply')+'</small></button>').join('')+(pick?'<button class="dark row" id=one>↓ '+pick.name+' · DXF / SVG / STL</button>':'')+'<p>Full-size routing profiles and 1:10 display prints. Device holes excluded.</p>'
 info.querySelectorAll('.part').forEach((b,i)=>b.onclick=()=>{pick=pick===allParts[i]?null:allParts[i];if(extras.includes(pick)&&!$('seat').checked){$('seat').checked=true;seatMode()}time.value=6;stop();show(1)})
 if(pick)$('one').onclick=()=>kit(pick)
-}else if(t===3){shop()}else if(t===4){fit()}else{info.innerHTML='<h2>Workshop guide</h2><button id=print2>Print guide & cut list</button>'+prose(notes)+'<h2>Seat module</h2>'+prose(seatNotes);$('print2').onclick=()=>window.print()}
+}else if(t===3){shop()}else if(t===4){fit()}else{info.innerHTML='<h2>Workshop guide</h2><button id=print2>Print guide & cut list</button>'+prose(notes)+'<h2>Seat module</h2>'+prose(seatNotes)+'<h2>Home finish guide</h2>'+prose(finishNotes);$('print2').onclick=()=>window.print()}
 }
 buttons.forEach((b,i)=>b.onclick=()=>{pick=null;show(i);document.querySelector('aside').scrollTop=0})
 let device=0,thick=15,offset=centered(devices[0]),slider=['','','80']
@@ -133,15 +142,18 @@ function sliderResult(){
 let blank=slider.some(v=>v===''),bad=blank?[]:seatCheck(...slider.map(Number)),el=$('rails')
 el.className='box '+(blank?'':bad.length?'warn':'ok')
 el.textContent=blank?'Checks that bolts miss the bulkheads and stay on the platform.':bad.length?bad.join(' '):'Bolt rows clear the bulkheads and platform edges. Now check seat width, full slider travel and wheel clearance on the real parts.'}
-const combined=()=>(+total()+ +seatTotal()).toFixed(2)
+const combined=()=>(+total()+ +seatTotal()).toFixed(2),finished=()=>(+combined()+ +finishTotal()).toFixed(2)
+const shoppingCsv=()=>[prices(),...finishItems().map(([n,q,v,url])=>['Finish · '+finish().name+': '+n,q,v,(q*v).toFixed(2),url||'Allowance'].join(',')),'Finish subtotal,,,'+finishTotal()+',','Total with seat module and finish,,,'+finished()+','].join('\n')
 function shop(){
-info.innerHTML='<h2>Shopping list</h2><div class=box><small>With seat and casters · USD</small><h2 style="margin:3px 0" id=sum>$'+combined()+'</h2>Core frame · <span id=corecost>$'+total()+'</span> before tax</div><p>Tap an item for its listing. Check local prices and actual stock dimensions. Nominal 19/32″ and 2 × 2 stock can vary.</p>'+items.map(([name,q,v,url],i)=>'<div class=row><div style="flex:1">'+(url?'<a rel="noopener" target="_blank" href="https://www.homedepot.com/'+url+'">'+name+'</a>':name)+'</div>'+q+' × $<input aria-label="Pack price '+i+'" type=number step=".01" min=0 value="'+v.toFixed(2)+'" style="width:70px;padding:7px 3px;border:1px solid #ddd;border-radius:5px"></div>').join('')+'<h3>Seat module · <span id=seatsum>$'+seatTotal()+'</span></h3><p>Included in the total above. Uses leftover timber, screws and glue from the core list. The base also fits a 4 × 4 ft sheet.</p>'+seatItems.map(([name,q,v,url],i)=>'<div class=row><div style="flex:1">'+(url?'<a rel="noopener" target="_blank" href="'+url+'">'+name+'</a>':name)+'</div>'+q+' × $<input class=seatprice aria-label="Seat price '+i+'" type=number step=".01" min=0 value="'+v.toFixed(2)+'" style="width:70px;padding:7px 3px;border:1px solid #ddd;border-radius:5px"></div>').join('')+'<button id=csv>↓ Shopping CSV</button><p>Prices are examples, not live inventory. Includes spare fasteners. Excludes devices, device fixings, tools, delivery, labor and finishing.</p>'
+info.innerHTML='<h2>Shopping list</h2><div class=box><small>With seat and casters · USD</small><h2 style="margin:3px 0" id=sum>$'+combined()+'</h2>Core frame · <span id=corecost>$'+total()+'</span> before tax<br>With '+finish().name.toLowerCase()+' finish · <span id=finishedcost>$'+finished()+'</span></div><p>Tap an item for its listing. Check local prices and actual stock dimensions. Nominal 19/32″ and 2 × 2 stock can vary.</p>'+items.map(([name,q,v,url],i)=>'<div class=row><div style="flex:1">'+(url?'<a rel="noopener" target="_blank" href="https://www.homedepot.com/'+url+'">'+name+'</a>':name)+'</div>'+q+' × $<input aria-label="Pack price '+i+'" type=number step=".01" min=0 value="'+v.toFixed(2)+'" style="width:70px;padding:7px 3px;border:1px solid #ddd;border-radius:5px"></div>').join('')+'<h3>Seat module · <span id=seatsum>$'+seatTotal()+'</span></h3><p>Included in the total above. Uses leftover timber, screws and glue from the core list. The base also fits a 4 × 4 ft sheet.</p>'+seatItems.map(([name,q,v,url],i)=>'<div class=row><div style="flex:1">'+(url?'<a rel="noopener" target="_blank" href="'+url+'">'+name+'</a>':name)+'</div>'+q+' × $<input class=seatprice aria-label="Seat price '+i+'" type=number step=".01" min=0 value="'+v.toFixed(2)+'" style="width:70px;padding:7px 3px;border:1px solid #ddd;border-radius:5px"></div>').join('')+'<h3>Finish · <span id=finishsum>$'+finishTotal()+'</span></h3><p>Extra to the main total. No parts change.</p>'+finishes.map((f,i)=>'<label class="pickfinish'+(i===finishIndex()?' active':'')+'"><input type=radio name=finish '+(i===finishIndex()?'checked':'')+'><b>'+f.name+'</b><span>+$'+f.items.reduce((n,a)=>n+a[1]*a[2],0).toFixed(2)+'</span><small>'+f.about+'</small></label>').join('')+Object.values(options).map(o=>'<label class=row><input type=checkbox class=extra '+(o.on?'checked':'')+'>'+o.name+'<span class=push>+$'+o.item[2].toFixed(2)+'</span></label>').join('')+finishItems().map(([name,q,v,url],i)=>'<div class=row><div style="flex:1">'+(url?'<a rel="noopener" target="_blank" href="'+url+'">'+name+'</a>':name)+'</div>'+q+' × $<input class=finishprice aria-label="Finish price '+i+'" type=number step=".01" min=0 value="'+v.toFixed(2)+'" style="width:70px;padding:7px 3px;border:1px solid #ddd;border-radius:5px"></div>').join('')+'<button id=csv>↓ Shopping CSV</button><p>Prices are examples, not live inventory. Includes spare fasteners. Excludes devices, device fixings, tools, brushes, delivery and labor.</p>'
 info.querySelectorAll('.seatprice').forEach((el,i)=>el.oninput=()=>{seatItems[i][2]=Math.max(0,+el.value);$('seatsum').textContent='$'+seatTotal();printShop()})
-info.querySelectorAll('input:not(.seatprice)').forEach((el,i)=>el.oninput=()=>{items[i][2]=Math.max(0,+el.value);$('corecost').textContent='$'+total();printShop()})
-$('csv').onclick=()=>download('shopping.csv',prices())}
+info.querySelectorAll('input[name=finish]').forEach((el,i)=>el.onchange=()=>{setFinish(i);paint();info.querySelectorAll('input[name=finish]')[i].focus()})
+info.querySelectorAll('.extra').forEach((el,i)=>el.onchange=()=>{Object.values(options)[i].on=el.checked;paint();info.querySelectorAll('.extra')[i].focus()})
+info.querySelectorAll('.finishprice').forEach((el,i)=>el.oninput=()=>{finishItems()[i][2]=Math.max(0,+el.value);$('finishsum').textContent='$'+finishTotal();label();printShop()})
+info.querySelectorAll('input[type=number]:not(.seatprice):not(.finishprice)').forEach((el,i)=>el.oninput=()=>{items[i][2]=Math.max(0,+el.value);$('corecost').textContent='$'+total();printShop()})
+$('csv').onclick=()=>download('shopping.csv',shoppingCsv())}
 $('print').insertAdjacentHTML('beforeend','<section id="printed"></section>')
-function printShop(){if($('sum'))$('sum').textContent='$'+combined();$('printed').innerHTML='<h1>Complete rig / $'+combined()+'</h1><h2>Core frame / $'+total()+'</h2><p>US retail examples before taxes, shipping, equipment, tools and labor. Check stock before buying.</p><table><tr><th>Item</th><th>Packs</th><th>Price</th><th>Line total</th></tr>'+items.map(([name,q,v])=>'<tr><td>'+name+'</td><td>'+q+'</td><td>$'+v.toFixed(2)+'</td><td>$'+(q*v).toFixed(2)+'</td></tr>').join('')+'</table><h2>Seat module / $'+seatTotal()+'</h2><table><tr><th>Item</th><th>Packs</th><th>Price</th><th>Line total</th></tr>'+seatItems.map(([name,q,v])=>'<tr><td>'+name+'</td><td>'+q+'</td><td>$'+v.toFixed(2)+'</td><td>$'+(q*v).toFixed(2)+'</td></tr>').join('')+'</table>'+prose(notes.slice(1,3))}
-printShop()
+function printShop(){if($('sum')){$('sum').textContent='$'+combined();$('finishedcost').textContent='$'+finished()}$('printed').innerHTML='<h1>Complete rig / $'+combined()+'</h1><h2>Core frame / $'+total()+'</h2><p>US retail examples before taxes, shipping, equipment, tools and labor. Check stock before buying.</p><table><tr><th>Item</th><th>Packs</th><th>Price</th><th>Line total</th></tr>'+items.map(([name,q,v])=>'<tr><td>'+name+'</td><td>'+q+'</td><td>$'+v.toFixed(2)+'</td><td>$'+(q*v).toFixed(2)+'</td></tr>').join('')+'</table><h2>Seat module / $'+seatTotal()+'</h2><table><tr><th>Item</th><th>Packs</th><th>Price</th><th>Line total</th></tr>'+seatItems.map(([name,q,v])=>'<tr><td>'+name+'</td><td>'+q+'</td><td>$'+v.toFixed(2)+'</td><td>$'+(q*v).toFixed(2)+'</td></tr>').join('')+'</table><h2>'+finish().name+' finish / $'+finishTotal()+'</h2><table><tr><th>Item</th><th>Packs</th><th>Price</th><th>Line total</th></tr>'+finishItems().map(([name,q,v])=>'<tr><td>'+name+'</td><td>'+q+'</td><td>$'+v.toFixed(2)+'</td><td>$'+(q*v).toFixed(2)+'</td></tr>').join('')+'</table><p>Total with finish: $'+finished()+'</p>'+prose(notes.slice(1,2))}
 $('fold').onclick=()=>{stop();time.value=6;goal=1-goal;$('explode').value=0;pick=null;show(0)}
 function stop(){playing=false;$('play').textContent='▶'}
 function go(n){stop();time.value=n;pick=null;show(0)}
@@ -154,7 +166,8 @@ r.domElement.onpointerup=e=>{if(!down||Math.hypot(down[0]-e.clientX,down[1]-e.cl
 let b=r.domElement.getBoundingClientRect();ray.setFromCamera({x:2*(e.clientX-b.left)/b.width-1,y:1-2*(e.clientY-b.top)/b.height},cam)
 let hit=ray.intersectObjects(panels.filter(a=>a.root.visible).map(a=>a.board),false)[0]
 pick=panels.find(a=>a.board===hit?.object)?.p;stop();if(pick||tab==1)show(1)}
-show();seatMode()
+show();seatMode();paint()
+let lastPose='',haze=new T.Fog(0xe6e1d8,5600,8600)
 let then=performance.now()
 function tick(now){
 let dt=Math.min(.2,(now-then)/1000);then=now
@@ -169,16 +182,19 @@ if($('status').textContent!==msg)$('status').textContent=msg
 
 if(lastStep!==Math.ceil(n)&&tab==0)show()
 $('counter').textContent=Math.ceil(n)+' / 6';$('percent').textContent=Math.round(e*100)+'%'
-for(let {p,root,board,heads,start,delta} of panels){
+for(let {p,root,board,heads,start,delta,skin} of panels){
 let f=T.MathUtils.smoothstep(n,p.step-1,p.step-.16)
 root.visible=n>p.step-1&&(!extras.includes(p)||$('seat').checked);root.position.copy(start).addScaledVector(delta,e+1.8*(1-f))
 if(p.id=='E')root.position.z+=reach
 root.rotation.x=0
 if('FGHI'.includes(p.id)){
 root.rotation.x=a;let pivot=new T.Vector3(0,290,170);root.position.sub(pivot).applyAxisAngle(new T.Vector3(1,0,0),a).add(pivot)
-if(p.id=='F')heads.children.forEach((o,i)=>o.visible=!moving||i<3||i>=9)
 }
-board.material[0]=p===pick?highlight:wood;heads.visible=$('fast').checked&&e===0&&f===1
+board.material[0]=p===pick?highlight:skin.face;heads.visible=e===0&&f===1
+if(heads.visible)for(let o of heads.children){
+let {kind,lock}=o.userData,caps=options.caps.on
+o.visible=!(lock&&moving)&&(kind==='screw'?$('fast').checked:kind==='cap'?caps:kind!=='hex'||!caps)
+if(lock&&(kind==='cap'||kind==='hex'))o.material=$('fast').checked?cue:kind==='cap'?black:zinc}
 }
 wheel.visible=!goal&&!angle&&$('gear').checked&&n>=6;pedals.visible=!goal&&!angle&&$('gear').checked&&n>=3
 let on=$('seat').checked,bits=on&&$('gear').checked&&n>=6&&e===0,target=on&&$('mode').selectedIndex&&n>=6?1:0
@@ -191,5 +207,10 @@ $('roll').textContent=$('mode').selectedIndex?'Park to drive':'Transport mode'
 let mm=+$('slide').value;$('slideout').textContent=mm?Math.abs(mm)+' mm '+(mm<0?'forward':'back'):'Center'
 wheel.position.set(0,715+e*540,40);pedals.position.set(0,94+e*520,-530+reach-e*130)
 if(zoom!==1+e*.44){cam.position.sub(ctl.target).multiplyScalar((1+e*.44)/zoom).add(ctl.target);zoom=1+e*.44}
-ctl.update();r.render(scene,cam);requestAnimationFrame(tick)}
+let inRoom=$('room').checked;home.room.visible=inRoom;scene.background=inRoom?haze.color:null;scene.fog=inRoom?haze:null;home.room.position.y=-19*lift;studio.visible=!inRoom;studio.position.y=-3-19*lift
+ctl.update();home.update(cam)
+// Shadows only redraw when something moves.
+let pose=[n,e,a,lift,mm,reach,on,moving,inRoom,$('gear').checked,$('fast').checked,options.caps.on].join()
+if(pose!==lastPose){lastPose=pose;r.shadowMap.needsUpdate=true}
+r.render(scene,cam);requestAnimationFrame(tick)}
 requestAnimationFrame(tick)

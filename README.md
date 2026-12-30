@@ -6,6 +6,12 @@ A 15-piece folding wheel frame with an optional sliding-seat module. The bare co
 
 Select Costs for editable US retail estimates, Parts for individual profiles, and Guide for the hole key. Fit for device bolts, G923 drill templates and the seat slider check. Use Fold to preview storage. The HTML also works offline with WebGL 2.
 
+## Curves and finish
+
+Rails, uprights, decks and the seat shoulder have rounded corners in three repeated radii: 40, 60 and 110 mm. The arcs are in the single and nested DXF, SVG and STL files. They only remove material, so the envelope, holes, stock and nesting are unchanged. The 3 mm deck chamfers and small eased edges are hand or router work, described in the guide.
+
+Pick a finish on the 3D view or in Costs: clear pine, walnut stain, olive and pine, or bone and pine. Costs lists the extra materials separately from the frame and seat. Edge banding and bolt caps are optional. Untick Home setting for a plain background. Colors, grain, the seat and the room are illustrative.
+
 ## Seat module
 
 A plywood base bolts to the driver end and carries a commercial seat on dual-locking sliders. It adds eight wooden pieces, including two ledge extensions that bring the pedals closer. The bare frame becomes 594 × 1560 × 715 mm. Files are in `Seat-module/` in the build kit.
@@ -24,7 +30,7 @@ Seat and caster holes are not in the cut files. Mark them from the parts you buy
 
 Use measured 15 mm plywood and 38 mm square timber. Verify retail stock before cutting. The core sheet DXF covers the eleven plywood pieces. The seat module has its own 1220 × 1220 sheet. Four timber pieces are cut separately. Set up toolpaths and device mounts for your own equipment. STLs are 1:10 display parts.
 
-This is an untested prototype inspired by the Mich Projects storage rig. No load rating or physical validation. The geometric sweep checks nominal wood envelopes only. It excludes tolerances, fasteners, cables, devices, users and deflection.
+This is an untested prototype inspired by the Mich Projects storage rig. No load rating or physical validation. The geometric sweep checks nominal wood envelopes and fastener edge margins only. The curves have not been strength tested. It excludes tolerances, fasteners, cables, devices, users and deflection.
 
 ## Development
 

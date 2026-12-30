@@ -2,31 +2,50 @@ import * as T from 'three'
 import {STLExporter} from 'three/addons/exporters/STLExporter.js'
 import {devices} from './fit.js'
 export const parts=[], extras=[], pairs=(a,b,d=4.5)=>a.flatMap(u=>b.map(v=>[u,v,d]))
+// Rounded rectangle, counterclockwise from the lower left. radii: [lower left, lower right, upper right, upper left].
+// Each point is [x,y,bulge], where bulge is the DXF arc value for the segment that starts there.
+const BULGE=Math.tan(Math.PI/8)
+export function profile(w,h,radii=[0,0,0,0]){
+let [a,b,c,d]=radii,q=[]
+let corner=(r,p1,p2,p)=>r?q.push([...p1,BULGE],[...p2,0]):q.push([...p,0])
+corner(a,[0,a],[a,0],[0,0]);corner(b,[w-b,0],[w,b],[w,0]);corner(c,[w,h-c],[w-c,h],[w,h]);corner(d,[d,h],[0,h-d],[0,h])
+return q}
+// Straight-line version for meshes. All arcs are convex quarter circles.
+export function sample(path,steps=16){
+return path.flatMap(([x,y,b],i)=>{
+if(!b)return [[x,y]]
+let [u,v]=path[(i+1)%path.length],cx=(x+u-(v-y))/2,cy=(y+v+(u-x))/2,r=Math.hypot(x-cx,y-cy),t=Math.atan2(y-cy,x-cx)
+return Array.from({length:steps},(_,k)=>[cx+r*Math.cos(t+k/steps*Math.PI/2),cy+r*Math.sin(t+k/steps*Math.PI/2)])})}
+const svgPath=(path,h)=>'M'+path.map(([x,y],i)=>{
+let prev=path[i-1];if(!i)return x+' '+(h-y)
+return prev[2]?'A'+Math.abs(x-prev[0])+' '+Math.abs(x-prev[0])+' 0 0 0 '+x+' '+(h-y):'L'+x+' '+(h-y)}).join('')+'Z'
 // Each face uses positive world axes. Depth is measured from the starting corner.
-function add(name,q,w,h,t,axis,pos,holes,step,away,outline=[[0,0],[w,0],[w,h],[0,h]],list=parts){
-const s=new T.Shape(outline.map(([x,y])=>new T.Vector2(x,y)))
+function add(name,q,w,h,t,axis,pos,holes,step,away,radii,list=parts){
+const outline=profile(w,h,radii),s=new T.Shape(sample(outline).map(([x,y])=>new T.Vector2(x,y)))
 for(let [u,v,d] of holes){let path=new T.Path();for(let k=0;k<48;k++){let a=(k+.32)*Math.PI/24;path[k?"lineTo":"moveTo"](u+d/2*Math.cos(a),v+d/2*Math.sin(a))}path.closePath();s.holes.push(path)}
 let geo=new T.ExtrudeGeometry(s,{depth:t,bevelEnabled:false,curveSegments:20})
 const mat=axis=='S'?new T.Matrix4().makeRotationY(-Math.PI/2).setPosition(t,0,0):axis=='H'?new T.Matrix4().makeRotationX(Math.PI/2).setPosition(0,t,0):new T.Matrix4()
-list.push({id:String.fromCharCode(65+parts.length+extras.length),name,q,w,h,t,axis,pos,holes,step,away,outline,geo,mat})}
-add('Side rail',2,1000,140,15,'S',[250,0,-550],[...pairs([7.5],[30,100]),...pairs([872,915,970],[7.5]),...pairs([75,245,445],[60]),...pairs([620,820],[35,105],9)],1,[165,0,0])
+list.push({id:String.fromCharCode(65+parts.length+extras.length),name,q,w,h,t,axis,pos,holes,step,away,outline,radii,geo,mat})}
+// Curves use three repeated radii: 40 for rails and decks, 60 and 110 for uprights and the seat shoulder.
+// They only remove material from the original rectangles.
+add('Side rail',2,1000,140,15,'S',[250,0,-550],[...pairs([7.5],[30,100]),...pairs([872,915,970],[7.5]),...pairs([75,245,445],[60]),...pairs([620,820],[35,105],9)],1,[165,0,0],[0,0,40,0])
 add('Rear tie',1,500,140,15,'V',[-250,0,-550],[],1,[0,0,-190])
 add('Entry tie',1,500,160,15,'H',[-250,0,290],[],1,[0,0,165])
 add('Pedal ledge',2,480,38,38,'S',[212,41,-530],[],2,[65,125,-90])
 add('Pedal deck',1,496,340,15,'H',[-248,79,-530],pairs([17,479],[40,300]),3,[0,325,-130])
-add('Swing arm',2,260,490,15,'S',[282,210,40],[[130,80,9],[40,150,9],[220,35,9],...pairs([7.5],[400,445]),...pairs([50,130,210],[471])],5,[395,60,0])
+add('Swing arm',2,260,490,15,'S',[282,210,40],[[130,80,9],[40,150,9],[220,35,9],...pairs([7.5],[400,445]),...pairs([50,130,210],[471])],5,[395,60,0],[110,60,0,0])
 add('Wheel brace',1,564,120,15,'V',[-282,580,40],[],5,[0,100,-180])
 add('Deck cleat',2,245,38,38,'S',[244,662,55],[],5,[135,180,100])
-add('Wheel deck',1,594,260,15,'H',[-297,700,40],pairs([34,560],[76,176,236]),6,[0,305,0])
-add('Pivot cheek',2,260,410,15,'S',[265,0,40],[...pairs([30,230],[35,105],9),[130,290,9],[40,360,9],[220,245,9],[60,200,9],[175,380,9]],4,[275,0,0])
+add('Wheel deck',1,594,260,15,'H',[-297,700,40],pairs([34,560],[76,176,236]),6,[0,305,0],[40,40,40,40])
+add('Pivot cheek',2,260,410,15,'S',[265,0,40],[...pairs([30,230],[35,105],9),[130,290,9],[40,360,9],[220,245,9],[60,200,9],[175,380,9]],4,[275,0,0],[0,0,60,60])
 // Seat module. z=310 leaves 10 mm behind the pivot cheeks. Seat and caster holes are marked from purchased parts.
-add('Seat side',2,700,250,15,'S',[265,0,310],[...pairs([40,110],[45,105],9),...pairs([162.5,379.5,692.5],[40,125,210])],6,[150,0,170],undefined,extras)
+add('Seat side',2,700,250,15,'S',[265,0,310],[...pairs([40,110],[45,105],9),...pairs([162.5,379.5,692.5],[40,125,210])],6,[150,0,170],[0,0,0,110],extras)
 add('Seat bulkhead',3,530,250,15,'V',[-265,0,465],[],6,[0,0,260],undefined,extras)
 extras[1].copies=[[-265,0,465],[-265,0,682],[-265,0,995]]
-add('Seat platform',1,560,550,15,'H',[-280,250,460],[...pairs([7.5,552.5],[60,275,490]),...pairs([100,280,460],[12.5,229.5,542.5])],6,[0,230,260],undefined,extras)
+add('Seat platform',1,560,550,15,'H',[-280,250,460],[...pairs([7.5,552.5],[60,275,490]),...pairs([100,280,460],[12.5,229.5,542.5])],6,[0,230,260],[40,40,40,40],extras)
 add('Ledge extension',2,100,38,38,'S',[212,41,-50],[],6,[70,150,0],undefined,extras)
-const head='0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n',tail='0\nENDSEC\n0\nEOF\n'
-const poly=pts=>'0\nLWPOLYLINE\n100\nAcDbEntity\n8\nOUTSIDE\n100\nAcDbPolyline\n90\n'+pts.length+'\n70\n1\n'+pts.map(([x,y])=>'10\n'+x+'\n20\n'+y+'\n').join('')
+const head='0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n',tail='0\nENDSEC\n0\nEOF\n'
+const poly=pts=>'0\nLWPOLYLINE\n100\nAcDbEntity\n8\nOUTSIDE\n100\nAcDbPolyline\n90\n'+pts.length+'\n70\n1\n'+pts.map(([x,y,b])=>'10\n'+x+'\n20\n'+y+'\n'+(b?'42\n'+b+'\n':'')).join('')
 const circle=(x,y,b)=>'0\nCIRCLE\n100\nAcDbEntity\n8\nDRILL\n100\nAcDbCircle\n10\n'+x+'\n20\n'+y+'\n30\n0\n40\n'+b/2+'\n'
 const guideline=(a,b,c,d)=>'0\nLINE\n100\nAcDbEntity\n8\nREFERENCE\n100\nAcDbLine\n10\n'+a+'\n20\n'+b+'\n30\n0\n11\n'+c+'\n21\n'+d+'\n31\n0\n'
 export function saveParts(){
@@ -42,7 +61,7 @@ out[base+'.svg']='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'mm" height
 return out}
 function drawing({w,h,holes,outline}){
 let d=head+poly(outline)
-let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'mm" height="'+h+'mm" viewBox="0 0 '+w+' '+h+'"><g fill="none" stroke="black" stroke-width=".1"><path d="M'+outline.map(([x,y])=>x+' '+(h-y)).join('L')+'Z"/>'
+let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'mm" height="'+h+'mm" viewBox="0 0 '+w+' '+h+'"><g fill="none" stroke="black" stroke-width=".1"><path d="'+svgPath(outline,h)+'"/>'
 for(let [x,y,b] of holes){d+=circle(x,y,b);svg+='<circle cx="'+x+'" cy="'+(h-y)+'" r="'+b/2+'"/>'}
 return [d+tail,svg+'</g></svg>']}
 function savePanels(list,prefix=''){
@@ -63,8 +82,9 @@ const all=[...parts,...extras]
 let d=head,svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2440 1220" width="2440mm" height="1220mm"><rect width="2440" height="1220" fill="#f1eadc" stroke="#333"/>'
 for(let [i,x,y,rot] of spots){
 let p=all[i],w=rot?p.h:p.w,h=rot?p.w:p.h
-d+=poly(p.outline.map(([u,v])=>rot?[x+p.h-v,y+u]:[x+u,y+v]))
-svg+='<rect x="'+x+'" y="'+(1220-y-h)+'" width="'+w+'" height="'+h+'" fill="#fffcf6" stroke="#222" stroke-width="3"/><text font-family="sans-serif" font-size="32" x="'+(x+32)+'" y="'+(1230-y-h/2)+'">'+p.id+'   '+w+' × '+h+'</text>'
+let path=p.outline.map(([u,v,b])=>rot?[x+p.h-v,y+u,b]:[x+u,y+v,b])
+d+=poly(path)
+svg+='<path d="'+svgPath(path,1220)+'" fill="#fffcf6" stroke="#222" stroke-width="3"/><text font-family="sans-serif" font-size="32" x="'+(x+32)+'" y="'+(1230-y-h/2)+'">'+p.id+'   '+w+' × '+h+'</text>'
 for(let [u,v,b] of p.holes){let a=x+(rot?p.h-v:u),c=y+(rot?u:v)
 d+=circle(a,c,b)
 svg+='<circle cx="'+a+'" cy="'+(1220-c)+'" r="'+b/2+'" fill="#ed572b"/>'}}
