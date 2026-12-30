@@ -90,4 +90,4 @@ Choose **Store as ottoman** and select a finish to inspect a packed build. **See
 
 In **Fit**, choose the layout and open **Will my gear fit?** Enter the packed dimensions including padding. A passing size check only compares the bounding boxes. Verify the entire loading path and usable clearance in person. The short option appears in Storage only. Assembly and the original video describe the standard rig.
 
-The short pedal deck moves 250 mm, so the two nearest insert centers on each ledge are only 10 mm apart. Check insert bore size, flanges, retention and required wood margins before drilling. Do not use an unverified insert layout. The prototype remains a dimensional study. The short STL files are scale models only.
+The prototype pedal deck has a 250 mm row pitch matching the 250 mm travel. The two positions share the middle pair of inserts. Use only the short E layout with this base. The short STL files are 1:10 display models only.

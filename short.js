@@ -5,6 +5,7 @@ import {STLExporter} from 'three/addons/exporters/STLExporter.js'
 // One pure pose function is shared by the viewer and short-check.mjs.
 import {parts,dxfText,sample} from './model.js'
 import {smooth,span,along,lockBolts,svg,block} from './storage.js'
+export const deckRows=[40,290]
 export const TRAVEL=495,closedShort=[690,1135,625],flatShort=[690,1135,575]
 export const shortStages=[
 ['Park the frame','Raise all four caster levers so the wood sits flat on the floor. Nobody in the seat. Unplug everything and let it cool.'],
@@ -69,7 +70,7 @@ export const baseSheet=[['S',20,20],['S',20,290],['V',730,20],['T',730,250],['T'
 export const shortFabric=[['Lid',0,0,1330,884],['Long wall',1336,0,1200,640],['Long wall',1336,646,1200,640],['Short wall',2542,0,740,640],['Short wall',2542,646,740,640]]
 export const shortCuts=[
 ...shortParts.map(p=>[p.id+' · '+p.name,p.q,p.w+' × '+p.h,'15 mm plywood','New']),
-['X · Rail guide',2,'160','38 × 38 timber','New'],['A · Side rail',2,'1000 × 140','15 mm plywood','Changed: two more Ø9 holes'],['E · Pedal deck',1,'496 × 340','15 mm plywood','Changed: four holes opened to Ø7'],
+['X · Rail guide',2,'160','38 × 38 timber','New'],['A · Side rail',2,'1000 × 140','15 mm plywood','Changed: two more Ø9 holes'],['E · Pedal deck',1,'496 × 340','15 mm plywood','Changed: Ø7 at U 17/479, V 40/290'],
 ['Seat adapter blank',1,'400 × 400','15 mm offcut','Same blank as standard'],
 ['Lid',1,'1119 × 674','12 mm plywood','Cover'],['Long wall',2,'1119 × 547','12 mm plywood','Cover'],['Short wall',2,'650 × 547','12 mm plywood','Cover'],['Lid cleat',4,'38','38 × 38 timber','Cover'],
 ['Lid foam',1,'1119 × 674 × 50','Upholstery foam','Cover'],['Lid fabric',1,'1330 × 884','Fabric','Cover'],['Long wall fabric',2,'1200 × 640','Fabric','Cover'],['Short wall fabric',2,'740 × 640','Fabric','Cover']]
@@ -82,7 +83,7 @@ export const shortNotes=[
 ['Build the retracting base','Stand the three T bulkheads between the S sides, 155, 317 and 480 mm from the front of S. Their lower edges sit 17 mm above the floor. Fix U on top, V on the low rear section and W across the back, down to the floor. Glue, pilot and screw as in the standard base. W also closes the end of the tray.'],
 ['Make it slide','Allow up to 2 mm per side for low-friction strips on the outer faces of S and along the lower edge that rides over C. Two full millimeters leave zero nominal running clearance. Measure and choose thinner strips for a free fit. Test the empty base through its full 495 mm. The rear foot must stay on the floor when deployed, and all lower edges must clear C.'],
 ['Base bolts','Use four M8 × 90 bolts through A, X and S into flanged M8 tee nuts on the inside of S. Tee nuts need a larger bore than Ø9, so follow their maker’s size. The same rail holes serve both positions: S holes at 25 and 120 mm for driving, 520 and 615 mm for storage. Check that all four are fully engaged each time.'],
-['Captive fasteners','Good candidates are the four base bolts and the four pedal deck knobs. A retaining washer on each lets it back out without coming off. Use M6 knobs with heads no larger than 32 mm across. Make sure the threads clear the ledges before sliding. Use knobs into threaded inserts in the timber ledges, with inserts at both deck positions. Test insert pull-out in your timber. Keep plain bolts, spacers and locknuts on the four arm locks. Tee nuts there are not verified.'],
+['Captive fasteners','Good candidates are the four base bolts and the four pedal deck knobs. A retaining washer on each lets it back out without coming off. Use M6 knobs with heads no larger than 32 mm across. Back the knobs clear of the ledges before sliding. Deck E uses Ø7 holes at U 17 and 479, V 40 and 290. On each ledge centerline mark inserts 55, 305 and 555 mm from the pedal end of A. The middle insert serves both positions. The final insert goes in N. Transfer while clamped and check against side screws. Test insert pull-out in your timber. Keep plain bolts, spacers and locknuts on the four arm locks. Tee nuts there are not verified.'],
 ['Move the rear casters','Fit the rear pair to A, centered 72 mm from the driver end and between the two base bolts. Check that the bracket clears both bolt heads. Its lower fixings pass through X, so recess their nuts into X. Nothing may stick into the track. Roll the rig only when folded and retracted, with the cover off. With the base extended, the rear foot has no caster near it.'],
 ['Seat reach','The slider center is 75 mm closer to the wheel than in the standard base. Sit in a mock-up first. The folded seat must stay within 460 × 515 × 275 mm including its adapter. The slider must move at least 105 mm forward and lock there.'],
 ['Hinged cover','Each half is one long and one short 12 mm wall, joined by a full-height webbing hinge on the inside corner. The halves are identical. Join the two free corners with hook-and-loop straps. The walls stand on 8 mm felt pads. The lid rests on them and is located by four corner cleats. No cover weight goes on the rig.'],
@@ -102,7 +103,7 @@ export const shortItems=[
 ['Compact folding seat · allowance replacing recliner',1,110,''],
 ['Seat adapter bolts and washers · allowance',1,8,''],
 ['Four M8 × 90 bolts + tee nuts + retainers · allowance',1,16,''],
-['Four M6 knobs + eight threaded inserts · allowance',1,16,''],
+['Four M6 knobs + six threaded inserts · allowance',1,16,''],
 ['2 mm low-friction strip · allowance',1,14,'']]
 const table=(head,rows)=>'<table><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table>'
 export const shortCutTable=()=>table(['Piece','Qty','Size, mm','Material','Status'],shortCuts)
@@ -129,7 +130,7 @@ out[f+'STL-1-10/'+n+'.stl']=new Uint8Array(new STLExporter().parse(mesh,{binary:
 mesh.geometry.dispose();mesh.material.dispose()}
 for(let p of shortParts)put(p.id+'-'+p.name.replaceAll(' ','-'),outlinePart(p),p.holes,p.w,p.h)
 put('A-Side-rail-SHORT-ONLY',railPart.outline,[...railPart.holes,[880,60,9],[975,60,9]],1000,140)
-let deck=parts.find(p=>p.id==='E');put('E-Pedal-deck-SHORT-ONLY',deck.outline,deck.holes.map(([x,y])=>[x,y,7]),deck.w,deck.h)
+let deck=parts.find(p=>p.id==='E');put('E-Pedal-deck-SHORT-ONLY',deck.outline,[17,479].flatMap(x=>deckRows.map(y=>[x,y,7])),deck.w,deck.h)
 for(let [n,w,h] of [['Cover-lid',1119,674],['Cover-long-wall',1119,547],['Cover-short-wall',650,547]])put(n,rounded(box(w,h),true),[],w,h)
 out[f+'DXF/Seat-base-sheet-1220x1220.dxf']=dxfText(baseSheet.map(([id,x,y])=>{let p=shortParts.find(q=>q.id===id);return [outlinePart(p).map(([u,v,b])=>[u+x,v+y,b]),p.holes.map(([u,v,d])=>[u+x,v+y,d])]}))
 out[f+'Cover-sheet.svg']=coverPlan();out[f+'Fabric-layout.svg']=shortFabricPlan();out[f+'Packing-plan.svg']=shortPlan()

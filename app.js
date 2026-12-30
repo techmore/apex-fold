@@ -280,7 +280,7 @@ root.rotation.x=0
 if('FGHI'.includes(p.id)){
 root.rotation.x=a;let pivot=new T.Vector3(0,290,170);root.position.sub(pivot).applyAxisAngle(new T.Vector3(1,0,0),a).add(pivot)
 }
-board.material[0]=p===pick?highlight:skin.face;heads.visible=e===0&&f===1
+board.material[0]=p===pick?highlight:skin.face;heads.visible=e===0&&f===1&&!(sh&&p.id==='E')
 if(heads.visible)for(let o of heads.children){
 let {kind,lock}=o.userData,caps=options.caps.on
 o.visible=!(lock&&moving)&&(kind==='screw'?$('fast').checked:kind==='cap'?caps:kind!=='hex'||!caps)

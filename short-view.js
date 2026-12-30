@@ -2,7 +2,7 @@
 import * as T from 'three'
 import {boardMaterials,material} from './look'
 import {makeCloth} from './ottoman'
-import {shortParts,samplePart,guides,pinsAt,shortTub,cover} from './short'
+import {deckRows,shortParts,samplePart,guides,pinsAt,shortTub,cover} from './short'
 export function makeShort(box,mesh,{ink,black,steel,accent},ply,zinc){
 let root=new T.Group(),base=new T.Group(),knobs=new T.Group(),pins=[],skins=[],group=()=>{let g=new T.Group();root.add(g);return g}
 let solid=(g,m,[a,b,c,d,e,f],r=2)=>box(g,m,b-a,d-c,f-e,(a+b)/2,(c+d)/2,(e+f)/2,r)
@@ -15,7 +15,7 @@ for(let b of guides)solid(root,ply,b,1)
 // Captive bolts and knobs move out to their stops but never leave the rig.
 let rod=(g,m,r,l,x)=>{mesh(new T.CylinderGeometry(r,r,l,28),m,g,x,0,0).rotation.z=Math.PI/2}
 for(let s of [-1,1])for(let z of pinsAt){let g=group();g.position.set(s*265,60,z);rod(g,zinc,4,90,s*-44);rod(g,zinc,11,2,s*1);rod(g,black,9.5,8,s*6);pins.push([g,s])}
-for(let x of [-231,231])for(let z of [40,300]){let g=new T.Group();knobs.add(g);g.position.set(x,94,z);mesh(new T.CylinderGeometry(3,3,34,16),zinc,g,0,-14,0);mesh(new T.CylinderGeometry(14,16,14,8),black,g,0,8,0)}
+for(let x of [-231,231])for(let z of deckRows){let g=new T.Group();knobs.add(g);g.position.set(x,94,z);mesh(new T.CylinderGeometry(3,3,34,16),zinc,g,0,-14,0);mesh(new T.CylinderGeometry(14,16,14,8),black,g,0,8,0)}
 // A tall tub that stands beside the wheel.
 let tub=group(),grey=material(0x5d6550,.7),[a,b,,h,,d]=shortTub
 for(let q of [[a,b,0,5,0,d],[a,a+4,5,h,0,d],[b-4,b,5,h,0,d],[a+4,b-4,5,h,0,4],[a+4,b-4,5,h,d-4,d]])solid(tub,grey,q,1.5)

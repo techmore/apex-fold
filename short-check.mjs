@@ -1,7 +1,7 @@
 // Checks the short prototype for overlaps in every stage, with the viewer's own pose function. Units mm.
 import {parts,extras} from './model.js'
 import {make,boxOf,clashes,hit} from './storage-check.mjs'
-import {shortPose,shortParts,solids,guides,shortTub,cover,shortBays,shortFabric,coverSheet,baseSheet,closedShort,flatShort,pinsAt,TRAVEL} from './short.js'
+import {deckRows,shortPose,shortParts,solids,guides,shortTub,cover,shortBays,shortFabric,coverSheet,baseSheet,closedShort,flatShort,pinsAt,TRAVEL} from './short.js'
 import assert from 'node:assert'
 const Q=Math.PI/2,spin=(b,[x,y,z,yaw=0])=>make(b,[x,y,z],0,yaw)
 const wood=[...parts,extras.find(p=>p.id==='N')].flatMap(p=>Array.from({length:p.q},(_,j)=>{let at=[...p.pos];if(j)at[0]=-at[0]-p.t;if(p.id=='E')at[2]+=245;return {name:p.id+j,id:p.id,swing:'FGHI'.includes(p.id),box:boxOf(p,at)}}))
@@ -12,7 +12,7 @@ return {c:t([(b[0]+b[1])/2,(b[2]+b[3])/2,(b[4]+b[5])/2]).map((v,i)=>v+[x,y,z][i]
 export function shortBodies(v){
 let p=shortPose(v),out=[],add=(group,name,o)=>out.push({group,name,...o}),floor=-19*p.lift
 for(let w of wood){let b=[...w.box];if(w.id=='E'){b[4]+=p.deck;b[5]+=p.deck}add(w.id=='E'?'deck':w.swing?'arms':'frame',w.name,w.swing?make(b,[0,0,0],-Q*p.fold,0,[0,290,170]):make(b))}
-for(let x of [-231,231])for(let z of [-245,15]){
+for(let x of [-231,231])for(let z of deckRows.map(v=>v-285)){
  add('deck','knob',make([x-16,x+16,94,110,z-16,z+16],[0,p.knobs,p.deck]))
 }
 guides.forEach(b=>add('frame','X',make(b)))
@@ -33,6 +33,7 @@ add(side,'short wall',make(cover.short,[q[0],q[1],q[2]],0,q[3]-Q*(1-q[4])))}
 for(let [n,b] of [['lid',cover.lid],['pad',cover.pad],...cover.cleats.map(b=>['cleat',b])])add('lid',n,lidBox(b,p.lid))
 add('room','console',make([-1130,470,0,482,-1880,-1497],[0,floor,0]))
 return out}
+assert.deepEqual([...new Set([15,265].flatMap(start=>deckRows.map(v=>v+start)))],[55,305,555])
 let fails=new Map(),N=4000
 for(let i=0;i<=N;i++){let p=shortPose(i*100/N),b=shortBodies(i*100/N)
 for(let c of clashes(b)){let v=fails.get(c)||[];v.push(i*100/N);fails.set(c,v)}
