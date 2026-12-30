@@ -35,3 +35,9 @@ This is an untested prototype inspired by the Mich Projects storage rig. No load
 ## Development
 
 Run `npm ci` and `node build.mjs` to rebuild index.html. Run `python3 sweep.py` to check the specified geometry. If you edit dimensions, update the independent test cases too. Use Download build kit and Print guide to regenerate the ZIP and PDF. The shopping CSV is included in the ZIP.
+
+## Hand-cut corners
+
+[Download the two-page corner guide](corners.pdf). The first page identifies each cut. Print page two at actual size and measure both reference bars before tracing. The same document is embedded in the offline viewer and full build kit. Select any panel in Parts to inspect its outline and through-hole coordinates.
+
+When changing part geometry, run `node templates.mjs` with Chrome installed before `node build.mjs`. Both drawings and the 3D model use the same part definitions.

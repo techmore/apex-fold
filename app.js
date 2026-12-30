@@ -1,3 +1,5 @@
+import {partCard} from './corners.js'
+import cornerPDF from './corners.pdf'
 import {items,total,prices,seatItems,seatTotal} from './costs'
 import {devices,decks,boltLength,patternFits,centered,seatCheck,seatNotes,caster} from './fit'
 import * as T from 'three'
@@ -102,10 +104,12 @@ $('paper').onclick=()=>window.print()
 function download(name,data){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 function kit(part){
 let files=saveParts(),z={}
+if(!part||part.radii)files['Corner-templates.pdf']=cornerPDF
 files['shopping.csv']=shoppingCsv();files['Workshop.txt']='APEX 02 • OPEN FRAME\n\n'+[...steps,...notes].map(a=>a.join('\n')).join('\n\n')+'\n\nSEAT MODULE\n\n'+seatNotes.map(a=>a.join('\n')).join('\n\n')+'\n\nDEVICE BOLTS FOR A 15 MM DECK\n\n'+devices.slice(0,-1).map(d=>d.name+'\n'+boltText(d,15)+'\n'+d.note+'\n'+d.url).join('\n\n')+'\n\nHOME FINISH GUIDE\n\n'+finishNotes.map(a=>a.join('\n')).join('\n\n')
-for(let [k,v] of Object.entries(files))if(!part||k.endsWith('.csv')||k.endsWith('.txt')||k.includes('/'+part.id+'-'))z[k]=typeof v=='string'?strToU8(v):v
+for(let [k,v] of Object.entries(files))if(!part||k.endsWith('.csv')||k.endsWith('.txt')||k.endsWith('.pdf')||k.includes('/'+part.id+'-'))z[k]=typeof v=='string'?strToU8(v):v
 download('Apex-02-'+(part?part.id:'build-kit')+'.zip',zipSync(z))}
 $('pack').onclick=()=>kit()
+const cornerBtn='<button class="row" id="cornerprint">↓ Corner templates · 1:1 PDF</button>'
 function show(t=tab){
 tab=t;buttons.forEach((b,i)=>b.classList.toggle('active',t==i))
 let n=Math.ceil(+time.value);lastStep=n
@@ -114,10 +118,12 @@ info.innerHTML='<h2>Assembly sequence</h2><p>15 core pieces &nbsp; / &nbsp; 6 st
 info.querySelectorAll('.step').forEach((b,i)=>b.onclick=()=>go(i+1))
 $('reach').onchange=e=>{reach=reaches[e.target.selectedIndex];if(+time.value<3)go(3)}
 }else if(t===1){
-info.innerHTML='<h2>Cut list</h2><p>Choose a part to highlight both copies where paired. All sizes in mm.</p>'+allParts.map(p=>(p===extras[0]?'<h3>Seat module</h3>':'')+'<button class="part '+(p===pick?'active':'')+'">'+p.id+' &nbsp; '+p.name+' × '+p.q+'<small>'+p.w+' × '+p.h+' × '+p.t+' · '+(p.t==38?'Timber':'Ply')+'</small></button>').join('')+(pick?'<button class="dark row" id=one>↓ '+pick.name+' · DXF / SVG / STL</button>':'')+'<p>Full-size routing profiles and 1:10 display prints. Device holes excluded.</p>'
+info.innerHTML='<h2>Cut list</h2>'+cornerBtn+(pick?partCard(pick)+'<button class="dark row" id=one>↓ '+pick.name+' · DXF / SVG / STL</button>':'<p>Select a part to see its outline, corner radii and hole centers in millimeters.</p>')+allParts.map(p=>(p===extras[0]?'<h3>Seat module</h3>':'')+'<button class="part '+(p===pick?'active':'')+'">'+p.id+' &nbsp; '+p.name+' × '+p.q+'<small>'+p.w+' × '+p.h+' × '+p.t+' · '+(p.t==38?'Timber':'Ply')+'</small></button>').join('')+'<p>Full-size routing profiles and 1:10 display prints. Device holes excluded.</p>'
 info.querySelectorAll('.part').forEach((b,i)=>b.onclick=()=>{pick=pick===allParts[i]?null:allParts[i];if(extras.includes(pick)&&!$('seat').checked){$('seat').checked=true;seatMode()}time.value=6;stop();show(1)})
 if(pick)$('one').onclick=()=>kit(pick)
-}else if(t===3){shop()}else if(t===4){fit()}else{info.innerHTML='<h2>Workshop guide</h2><button id=print2>Print guide & cut list</button>'+prose(notes)+'<h2>Seat module</h2>'+prose(seatNotes)+'<h2>Home finish guide</h2>'+prose(finishNotes);$('print2').onclick=()=>window.print()}
+}else if(t===3){shop()}else if(t===4){fit()}else{info.innerHTML='<h2>Workshop guide</h2>'+cornerBtn+'<button id=print2>Print guide & cut list</button>'+prose(notes)+'<h2>Seat module</h2>'+prose(seatNotes)+'<h2>Home finish guide</h2>'+prose(finishNotes);$('print2').onclick=()=>window.print()}
+if($('cornerprint'))$('cornerprint').onclick=()=>download('Corner-templates.pdf',cornerPDF)
+if(t===1&&pick)document.querySelector('aside').scrollTop=0
 }
 buttons.forEach((b,i)=>b.onclick=()=>{pick=null;show(i);document.querySelector('aside').scrollTop=0})
 let device=0,thick=15,offset=centered(devices[0]),slider=['','','80']
