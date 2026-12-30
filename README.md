@@ -58,3 +58,9 @@ Run `npm ci` and `node build.mjs` to rebuild index.html. Run `python3 sweep.py` 
 When changing part geometry, run `node templates.mjs` with Chrome installed before `node build.mjs`. Both drawings and the 3D model use the same part definitions.
 
 [Watch the 48-second packing demonstration](https://techmore.github.io/apex-fold/storage.mp4). The animation shows a compact folding seat and a decorative cover. The 400 × 400 mm adapter is a blank. Confirm mounting, load suitability and device clearances before fabrication. The built-in video player needs internet access when using the offline HTML.
+
+## Compare the covers
+
+Choose **Store as ottoman** and select a finish to inspect a packed build. **See inside** reveals the bays. **Unpack** reverses the animation. The flat cover removes the thick foam, piping and buttons. It uses the same CNC panels and about 50 mm less height. Neither cover supports a person.
+
+[Flat shopping list](Flat-shopping.csv) · [Tufted shopping list](Tufted-shopping.csv). Both use the default olive wood finish and include only the compact seat. Edit prices in Costs to export your own totals. The guide includes an offcut plan for three sticks of 38 mm square timber.

@@ -82,7 +82,7 @@ export const stowItems=[
 ['Tan piping · 12 yd + ten covered buttons · allowance',1,24,''],
 ['Staples + spray adhesive + screws + straps · allowance',1,30,''],
 ['Storage tub and warning label · allowance',1,10,''],
-['Compact folding seat · allowance, replaces recliner',1,110,''],
+['Compact folding seat · allowance replacing recliner',1,110,''],
 ['Seat adapter bolts and washers · allowance',1,8,'']]
 export const stowTotal=()=>stowItems.reduce((n,[,q,v])=>n+q*v,0).toFixed(2)
 const svg=(w,h,body,font=46)=>'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" style="width:100%;max-height:64mm" font-family="sans-serif" font-size="'+font+'">'+body+'</svg>'

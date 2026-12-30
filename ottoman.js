@@ -45,14 +45,18 @@ top.map=top.bumpMap=weave.clone();top.map.repeat.set(9,9);top.map.needsUpdate=tr
 let round=(w,d,r)=>{let s=new T.Shape(),x=w/2,z=d/2;s.moveTo(-x+r,-z);s.lineTo(x-r,-z);s.absarc(x-r,-z+r,r,-Math.PI/2,0);s.lineTo(x,z-r);s.absarc(x-r,z-r,r,0,Math.PI/2);s.lineTo(-x+r,z);s.absarc(-x+r,z-r,r,Math.PI/2,Math.PI);s.lineTo(-x,-z+r);s.absarc(-x+r,-z+r,r,Math.PI,Math.PI*1.5);return s}
 let ring=round(708,1628,20);ring.holes.push(round(690,1610,1))
 let cloth=mesh(new T.ExtrudeGeometry(ring,{depth:455,bevelEnabled:false,curveSegments:8}),side,shell,0,470,0);cloth.rotation.x=Math.PI/2
-box(shell,top,710,62,1630,0,499,0,22)
+const pad=box(shell,top,710,62,1630,0,499,0,22)
 let line=(w,d,r,y,k)=>{let pts=round(w,d,r).getSpacedPoints(260).slice(0,-1).map(p=>new T.Vector3(p.x,y,p.y));mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts,true),520,k,8,true),trim,shell)}
-line(706,1626,22,472,5);line(704,1624,20,24,4.5)
+const trimStart=shell.children.length;line(706,1626,22,472,5);line(704,1624,20,24,4.5)
 line(690,1610,22,525.5,2.4)
-for(let x of [-1,1])for(let z of [-1,1])mesh(new T.CylinderGeometry(1.4,1.4,440,8),side,shell,x*348.5,247,z*808.5)
+const trims=shell.children.slice(trimStart);for(let x of [-1,1])for(let z of [-1,1])mesh(new T.CylinderGeometry(1.4,1.4,440,8),side,shell,x*348.5,247,z*808.5)
 for(let b of Object.values(shellBoxes))solid(shell,inner,b,1)
 // Covered buttons sit in shallow dimples, shown as a dark ring under each button.
 let dimple=new T.MeshBasicMaterial({map:texture(canvas(64,64,c=>{let q=c.createRadialGradient(32,32,4,32,32,32);q.addColorStop(0,'#5a452e70');q.addColorStop(1,'#5a452e00');c.fillStyle=q;c.fillRect(0,0,64,64)})),transparent:true,depthWrite:false})
-for(let x of [-165,165])for(let i=-2;i<=2;i++){let d=mesh(new T.PlaneGeometry(120,120),dimple,shell,x,530.6,i*310);d.rotation.x=-Math.PI/2;mesh(new T.SphereGeometry(17,24,12),side,shell,x,530,i*310).scale.y=.32}
+const buttonStart=shell.children.length;for(let x of [-165,165])for(let i=-2;i<=2;i++){let d=mesh(new T.PlaneGeometry(120,120),dimple,shell,x,530.6,i*310);d.rotation.x=-Math.PI/2;mesh(new T.SphereGeometry(17,24,12),side,shell,x,530,i*310).scale.y=.32}
 let mats=[side,top,trim,inner],clear=null
-return {shell,see(on){if(on===clear)return;clear=on;mats.forEach((m,i)=>{m.transparent=on;m.opacity=on?[.13,.1,.65,.12][i]:1;m.depthWrite=!on;m.needsUpdate=true});dimple.visible=!on;shell.traverse(o=>{if(o.isMesh)o.castShadow=!on&&o.material!==dimple})}}}
+return {shell,style([name,color,edge],flat){
+ side.color.setHex(color);top.color.setHex(color);trim.color.setHex(edge)
+ pad.scale.y=flat?12/62:1;pad.position.y=flat?474:499
+ for(const item of [...trims,...shell.children.slice(buttonStart)])item.visible=!flat
+ },see(on){if(on===clear)return;clear=on;mats.forEach((m,i)=>{m.transparent=on;m.opacity=on?[.13,.1,.65,.12][i]:1;m.depthWrite=!on;m.needsUpdate=true});dimple.visible=!on;shell.traverse(o=>{if(o.isMesh)o.castShadow=!on&&o.material!==dimple})}}}
