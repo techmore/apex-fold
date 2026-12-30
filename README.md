@@ -54,13 +54,14 @@ An opt-in concept for a shorter stored size. Open **Store as ottoman**, then cho
 | Volume | 0.61 m³ | 0.49 m³, 20% less |
 
 - **How it shortens:** a narrower seat base slides 495 mm into the folded frame, between the pedal ledges. The compact seat stays on its sliders. Wheel, pedals, cables and seat all go inside.
-- **New or changed parts:** seat base S, T, U, V and W, two rail guides X, two extra holes in each A rail, and larger holes in E. K, L and M are not used.
-- **Captive hardware:** four base bolts and four pedal deck knobs can stay on the rig. The four arm locks keep loose bolts, spacers and locknuts.
-- **Cover:** two identical hinged halves and a separate lid. They fold flat for storage and stand on the floor, not on the rig.
+- **Slide rest:** a fixed floor-level crosspiece, Y, holds up the front of the base during the slide. Without it, the estimated seat and base weight passes the front support C while the bolts are out. It fits on the existing base sheet.
+- **New or changed parts:** seat base S, T, U, V and W, slide rest Y, two rail guides X, four extra holes in each A rail, and larger holes in E. K, L and M are not used.
+- **Captive hardware:** four base bolts and four pedal deck knobs can stay on the rig. The rear caster sits between two bolts, and its maker gives no bracket width, so measure it before drilling. The four arm locks keep loose bolts, spacers and locknuts.
+- **Cover:** two identical hinged halves and a separate lid. They fold flat for storage and stand on the floor, not on the rig. Finger notches at both ends let two people lift the lid. A dark, recessed 40 mm base keeps the fabric off the floor. The closed size is unchanged.
 
 This has not been built, load tested or reviewed by an engineer. The base has four bolts instead of eight, and a narrower body. Do not sit on it before a qualified builder has checked and tested it. Files are in `Prototype-short/` in the build kit. Start with `READ-FIRST.txt`. Do not drill both base patterns in one rail.
 
-`node short-check.mjs` checks 4,001 positions for overlaps, plus device limits, bolt alignment, closed size and cutting layouts. It uses simplified solid shapes and does not check strength, tolerances or real hardware.
+`node short-check.mjs` checks 4,001 positions for overlaps, plus device limits, bolt alignment, balance of the sliding base, closed size and cutting layouts. The balance check uses estimated weights. It uses simplified solid shapes and does not check strength, tolerances or real hardware.
 
 For recording, use `apexStorage.set(45, {layout: 'short', inside: false})`. Use `layout: 'standard'` to go back.
 

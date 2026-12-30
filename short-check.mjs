@@ -1,7 +1,7 @@
 // Checks the short prototype for overlaps in every stage, with the viewer's own pose function. Units mm.
 import {parts,extras} from './model.js'
 import {make,boxOf,clashes,hit} from './storage-check.mjs'
-import {deckRows,shortPose,shortParts,solids,guides,shortTub,cover,shortBays,shortFabric,coverSheet,baseSheet,closedShort,flatShort,pinsAt,TRAVEL} from './short.js'
+import {deckRows,shortPose,shortParts,solids,guides,shortTub,cover,shortBays,shortFabric,coverSheet,baseSheet,closedShort,flatShort,pinsAt,TRAVEL,samplePart,railExtras,shortWall} from './short.js'
 import assert from 'node:assert'
 const Q=Math.PI/2,spin=(b,[x,y,z,yaw=0])=>make(b,[x,y,z],0,yaw)
 const wood=[...parts,extras.find(p=>p.id==='N')].flatMap(p=>Array.from({length:p.q},(_,j)=>{let at=[...p.pos];if(j)at[0]=-at[0]-p.t;if(p.id=='E')at[2]+=245;return {name:p.id+j,id:p.id,swing:'FGHI'.includes(p.id),box:boxOf(p,at)}}))
@@ -22,7 +22,9 @@ for(let z of [70,270])for(let y of [35,105])add('frame','rail nut',make([s*250-(
 // Caster nuts: front lower pair stands inside D, rear lower pair is recessed into X.
 add('frame','caster nut',make([s*250-(s>0?9:0),s*250+(s>0?0:9),108,132,366,390]));add('frame','caster nut',make([s*212-(s>0?9:0),s*212+(s>0?0:9),39,63,-412,-388]))
 add('frame','pivot nut',make([s*265-(s>0?11:0),s*265+(s>0?0:11),278,302,158,182]))}
-for(let q of shortParts)for(let at of q.at)for(let [a,b,c,d] of solids(q)){let [x,y,z]=at;add('base',q.id,make(q.axis=='S'?[x,x+15,y+c,y+d,z+a,z+b]:q.axis=='H'?[x+a,x+b,y,y+15,z+c,z+d]:[x+a,x+b,y+c,y+d,z,z+15],[0,0,p.base]))}
+// Heads and exposed shanks of the captive base bolts, against the caster brackets, cover and loads.
+for(let s of [-1,1])for(let z of pinsAt){let a=265,b=275+p.pins;add('pins','base bolt',make([s>0?a:-b,s>0?b:-a,50.5,69.5,z-9.5,z+9.5]))}
+for(let q of shortParts)for(let at of q.at)for(let [a,b,c,d] of solids(q)){let [x,y,z]=at;add(q.fixed?'frame':'base',q.id,make(q.axis=='S'?[x,x+15,y+c,y+d,z+a,z+b]:q.axis=='H'?[x+a,x+b,y,y+15,z+c,z+d]:[x+a,x+b,y+c,y+d,z,z+15],[0,0,q.fixed?0:p.base]))}
 for(let s of [-1,1])add('base','slider',make([s*160-18,s*160+18,265,277,450,790],[0,0,p.base]))
 for(let b of [[-200,200,0,15,-200,200],[-205,205,15,123,-215,190]])add('seat','cushion',make(b,p.seat))
 add('seat','back',make([-205,205,130,570,170,260],p.seat,.16+(-Q-.16)*p.back,0,[0,170,215]))
@@ -45,6 +47,18 @@ for(let c of clashes([...shortBodies(100).filter(b=>!['wheel','seat','pedals','t
 // Both base positions use the same rail holes.
 let S=shortParts.find(p=>p.id==='S');for(let shift of [0,-TRAVEL])for(let z of pinsAt)assert(S.holes.some(([u,v])=>v===60&&305+u+shift===z),'base bolt '+z)
 for(let [u,v] of S.holes)for(let [a,b,c,d] of solids(S))if(u>=a&&u<=b)assert(u-Math.min(...S.corners.map(q=>q[0]))>=25&&v-c>=25&&d-v>=25||c===0,'bolt edge margin')
+// Balance while the base bolts are out. Ply at 550 kg/m3, folded seat 0 to 12 kg over its sliders.
+// The weight must stay behind the front edge of C until the nose of S is on Y, and behind the front of Y after that.
+let Y=shortParts.find(p=>p.id==='Y'),tie=parts.find(p=>p.id==='C'),front=tie.pos[2],yFront=Y.at[0][2],yRear=yFront+Y.h,mass=0,moment=0,least=1e9
+assert.equal(Y.at[0][1]+Y.t,tie.pos[1]+tie.t,'Y level with C')
+for(let q of shortParts.filter(p=>!p.fixed)){let pts=samplePart(q),A=0,cx=0,cy=0
+pts.forEach(([x,y],i)=>{let [a,b]=pts[(i+1)%pts.length],c=x*b-a*y;A+=c/2;cx+=(x+a)*c/6;cy+=(y+b)*c/6})
+for(let at of q.at){let m=A*q.t*550e-9;mass+=m;moment+=m*(at[2]+(q.axis==='S'?cx/A:q.axis==='H'?cy/A:q.t/2))}}
+for(let kg=0;kg<=12;kg++)for(let v=70;v<=80;v+=.1){let p=shortPose(v),cg=(moment+mass*p.base+kg*p.seat[2])/(mass+kg),nose=305+S.corners[0][2]+p.base,edge=nose<=yRear-10?yFront:front
+least=Math.min(least,cg-edge);assert(cg-edge>=30,'base tips at '+v+' with a '+kg+' kg seat')}
+// Y sits between the rails, and its screws land inside it.
+for(let [u,v] of railExtras.slice(2))assert(u-550>=yFront+15&&u-550<=yRear-15&&v===Y.t/2,'slide rest screws')
+assert(Math.min(...shortWall.map(c=>c[1]))===0&&Math.max(...shortWall.map(c=>c[0]))===650&&Math.max(...shortWall.map(c=>c[1]))===547,'short wall size')
 // Closed outside size.
 let ext=[0,1,2].map(k=>{let lo=1e9,hi=-1e9;for(let b of shortBodies(100).filter(b=>['left','right','lid'].includes(b.group))){let e=b.h.reduce((s,h,i)=>s+h*Math.abs(b.a[i][k]),0);lo=Math.min(lo,b.c[k]-e);hi=Math.max(hi,b.c[k]+e)}return [lo,hi]})
 let size=[ext[0][1]-ext[0][0],ext[2][1]-ext[2][0],ext[1][1]];size.forEach((v,i)=>assert(Math.abs(v-closedShort[i])<1,'closed size '+size));assert.equal(flatShort[2],closedShort[2]-50)
@@ -53,4 +67,4 @@ for(let b of shortBodies(100))if(!['left','right','lid','room'].includes(b.group
 for(let [rows,w,h,gap,edge] of [[shortFabric,3658,1370,0,0],[coverSheet,1219,2438,3,0],[baseSheet,1220,1220,20,20]])rows.forEach(([n,x,y,a,b],i)=>{assert(x>=edge&&y>=edge&&x+a<=w-edge&&y+b<=h-edge,'layout '+n);rows.slice(0,i).forEach(([m,c,d,e,f])=>assert(x>=c+e+gap||c>=x+a+gap||y>=d+f+gap||d>=y+b+gap,'layout '+n+m))})
 for(let [k,v] of fails)console.log('OVERLAP',k,v[0],'to',v.at(-1))
 if(fails.size)process.exit(1)
-console.log((N+1)+' short-prototype positions clear. Device limits, base bolts, closed size and cutting layouts agree.')
+console.log((N+1)+' short-prototype positions clear. Base balance margin '+least.toFixed(0)+' mm at estimated weights. Device limits, base bolts, closed size and cutting layouts agree.')

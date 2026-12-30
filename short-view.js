@@ -2,14 +2,14 @@
 import * as T from 'three'
 import {boardMaterials,material} from './look'
 import {makeCloth} from './ottoman'
-import {deckRows,shortParts,samplePart,guides,pinsAt,shortTub,cover} from './short'
+import {deckRows,shortParts,samplePart,guides,pinsAt,shortTub,cover,plinth,shortWall} from './short'
 export function makeShort(box,mesh,{ink,black,steel,accent},ply,zinc){
 let selectable=[];let root=new T.Group(),base=new T.Group(),knobs=new T.Group(),pins=[],skins=[],group=()=>{let g=new T.Group();root.add(g);return g}
 let solid=(g,m,[a,b,c,d,e,f],r=2)=>box(g,m,b-a,d-c,f-e,(a+b)/2,(c+d)/2,(e+f)/2,r)
 root.add(base,knobs)
 for(let p of shortParts){let s=new T.Shape(samplePart(p).map(q=>new T.Vector2(...q)));for(let [u,v,d] of p.holes){let h=new T.Path();h.absarc(u,v,d/2,0,Math.PI*2,true);s.holes.push(h)}
 let geo=new T.ExtrudeGeometry(s,{depth:15,bevelEnabled:false,curveSegments:12}),mat=p.axis=='S'?new T.Matrix4().makeRotationY(-Math.PI/2).setPosition(15,0,0):p.axis=='H'?new T.Matrix4().makeRotationX(Math.PI/2).setPosition(0,15,0):new T.Matrix4()
-for(let at of p.at){let look=boardMaterials({id:'STW'.includes(p.id)?'K':'M',t:15},60+skins.length);skins.push(look);let g=new T.Group();base.add(g);g.position.set(...at);let board=mesh(geo,[look.face,look.edge],g);board.applyMatrix4(mat);selectable.push({board,id:p.id,normal:look.face})}}
+for(let at of p.at){let look=boardMaterials({id:'STW'.includes(p.id)?'K':'M',t:15},60+skins.length);skins.push(look);let g=new T.Group();(p.fixed?root:base).add(g);g.position.set(...at);let board=mesh(geo,[look.face,look.edge],g);board.applyMatrix4(mat);selectable.push({board,id:p.id,normal:look.face})}}
 for(let x of [-160,160])box(base,steel,36,12,340,x,271,620,2)
 for(let b of guides)selectable.push({board:solid(root,ply,b,1),id:"X",normal:ply})
 // Captive bolts and knobs move out to their stops but never leave the rig.
@@ -22,14 +22,16 @@ for(let q of [[a,b,0,5,0,d],[a,a+4,5,h,0,d],[b-4,b,5,h,0,d],[a+4,b-4,5,h,0,4],[a
 for(let [z,r] of [[75,50],[190,49]])for(let i=0;i<5;i++)mesh(new T.TorusGeometry(r+i%2*5,4.5,10,48),i%3?black:accent,tub,0,150+i*8,z).rotation.x=Math.PI/2
 // Two identical hinged halves and a lid.
 let {side,top,trim}=makeCloth(),inner=ply.clone(),line=(g,pts,r)=>mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)),true,'catmullrom',.02),260,r,8,true),trim,g)
-let halves=[0,1].map(()=>{let g=group(),flap=new T.Group();g.add(flap);let [x0,x1,y0,y1,z0,z1]=cover.long;solid(g,inner,cover.long,1);solid(g,side,[x0-8,x0,y0,y1-2,z0-7,z1+7],3)
-solid(flap,inner,cover.short,1);solid(flap,side,[0,650,y0,y1-2,-20,-12],3)
-for(let y of [y0+9]){let b=mesh(new T.CylinderGeometry(4.5,4.5,z1-z0+12,10),trim,g,x0-7,y,(z0+z1)/2);b.rotation.x=Math.PI/2;mesh(new T.CylinderGeometry(4.5,4.5,650,10),trim,flap,325,y,-19).rotation.z=Math.PI/2}
+let halves=[0,1].map(()=>{let g=group(),flap=new T.Group();g.add(flap);let [x0,x1,y0,y1,z0,z1]=cover.long;solid(g,inner,cover.long,1);let long=mesh(new T.ExtrudeGeometry(new T.Shape([[0,0],[z1-z0+14,0],[z1-z0+14,y1-y0-plinth-2],[0,y1-y0-plinth-2]].map(q=>new T.Vector2(...q))),{depth:8,bevelEnabled:false}),side,g,x0,y0+plinth,z0-7);long.rotation.y=-Math.PI/2;solid(g,black,[x0-.6,x0,y0,y0+plinth,z0,z1],.2)
+// Short wall with its finger notch. The fabric stops above the dark recessed base.
+let panel=(m,pts,depth,z)=>{let e=mesh(new T.ExtrudeGeometry(new T.Shape(pts.map(q=>new T.Vector2(...q))),{depth,bevelEnabled:false}),m,flap,0,y0,z);return e},wall=samplePart(shortWall)
+panel(inner,wall,12,-12);panel(side,wall.map(([x,y])=>[x,Math.max(plinth,Math.min(y,y1-y0-2))]),8,-20);solid(flap,black,[0,650,y0,y0+plinth,-12.6,-12],.2)
+for(let y of [y0+plinth+2]){let b=mesh(new T.CylinderGeometry(3,3,z1-z0+12,10),black,g,x0-7,y,(z0+z1)/2);b.rotation.x=Math.PI/2;mesh(new T.CylinderGeometry(3,3,650,10),black,flap,325,y,-19).rotation.z=Math.PI/2}
 for(let y of [120,280,440])box(flap,black,34,46,1.5,18,y,.8,.5)
 return {g,flap}})
 let lid=group(),[l0,l1,,,m0,m1]=cover.pad;lid.rotation.order='YXZ';solid(lid,inner,cover.lid,1);for(let b of cover.cleats)solid(lid,inner,b,1)
 let pad=box(lid,top,l1-l0,58,m1-m0,0,41,0,22),corner=(x,z,r=18)=>[[x-r,-z],[x,-z+r],[x,z-r],[x-r,z],[-x+r,z],[-x,z-r],[-x,-z+r],[-x+r,-z]]
-let skirt=solid(lid,side,[l0,l1,1,14,m0,m1],5),trims=[line(lid,corner(l1-1,m1-1).map(([x,z])=>[x,13,z]),5),line(lid,corner(l1-10,m1-10).map(([x,z])=>[x,66,z]),2.4)]
+let skirt=solid(lid,side,[l0,l1,1,14,m0,m1],5),trims=[line(lid,corner(l1-1,m1-1).map(([x,z])=>[x,13,z]),5)]
 let buttons=new T.Group();lid.add(buttons);for(let x of [-160,160])for(let i=-1;i<=1;i++)mesh(new T.SphereGeometry(17,24,12),side,buttons,x,70,i*330).scale.y=.32
 let mats=[side,top,trim,inner],clear=null
 return {root,tub,lid,base,selectable,
