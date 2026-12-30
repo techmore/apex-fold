@@ -18,9 +18,24 @@ A plywood base bolts to the driver end and carries a commercial seat on dual-loc
 
 - **Drive:** retractable casters up, frame flat on the floor.
 - **Transport:** casters down, nobody aboard. The layout uses the POWERTEC 17000/17001 kit and its [published mounting heights](https://images.thdstatic.com/catalog/pdfImages/52/521dd5f9-91c3-4e49-901f-7d849c397878.pdf).
-- **Fold:** the wheel frame folds as before with the seat base attached. The seat itself does not fold. Remove eight bolts to separate the base.
+- **Fold:** the wheel frame folds as before with the seat base attached. The recliner does not fold. Remove eight bolts to separate the base.
 
 Seat and caster holes are not in the cut files. Mark them from the parts you buy. The module has not been built, load tested or rated for an occupant.
+
+## Ottoman storage
+
+Select **Store as ottoman** to pack the whole rig. Play it, drag the slider or pick a stage. Every stage runs in both directions. **See inside** shows where each part goes. **Exit** restores your previous view.
+
+- **Closed size:** about 710 × 1630 × 530 mm. The seat base stays bolted to the frame.
+- **Inside:** wheel, pedals, compact folding seat, cables and hardware. Maximum sizes for each are in the Guide.
+- **Seat:** a recliner does not fit. The bay takes a folded seat up to 460 × 510 × 275 mm including its adapter. Small folding seats are not approved here for sim brake loads.
+- **Shell:** thin plywood sides, a 12 mm lid, 50 mm foam, fabric and piping. Two people lift it on and off. It needs its own floor space while you drive.
+
+The shell is a cosmetic cover. Do not sit, stand or load it. Cut list, fabric layout, packing plan and instructions are in `Ottoman/` in the build kit. Costs lists the materials separately from the main totals. It has not been built or test packed.
+
+`node storage-check.mjs` checks the animation for overlaps between simplified solid shapes. It excludes the shapes of real casters, plugs, clamps, straps and padding.
+
+For recording, set `#storageProgress` (0–100) and dispatch an `input` event, or call `apexStorage.set(45)`. The second form draws that exact position before returning. Each stage covers 10 points.
 
 ## Device fit
 
@@ -34,10 +49,12 @@ This is an untested prototype inspired by the Mich Projects storage rig. No load
 
 ## Development
 
-Run `npm ci` and `node build.mjs` to rebuild index.html. Run `python3 sweep.py` to check the specified geometry. If you edit dimensions, update the independent test cases too. Use Download build kit and Print guide to regenerate the ZIP and PDF. The shopping CSV is included in the ZIP.
+Run `npm ci` and `node build.mjs` to rebuild index.html. Run `python3 sweep.py` to check the frame and `node storage-check.mjs` to check storage. If you edit dimensions, update the independent test cases too. Use Download build kit and Print guide to regenerate the ZIP and PDF. The shopping CSV is included in the ZIP.
 
 ## Hand-cut corners
 
 [Download the two-page corner guide](corners.pdf). The first page identifies each cut. Print page two at actual size and measure both reference bars before tracing. The same document is embedded in the offline viewer and full build kit. Select any panel in Parts to inspect its outline and through-hole coordinates.
 
 When changing part geometry, run `node templates.mjs` with Chrome installed before `node build.mjs`. Both drawings and the 3D model use the same part definitions.
+
+[Watch the 48-second packing demonstration](https://techmore.github.io/apex-fold/storage.mp4). The animation shows a compact folding seat and a decorative cover. The 400 × 400 mm adapter is a blank. Confirm mounting, load suitability and device clearances before fabrication. The built-in video player needs internet access when using the offline HTML.

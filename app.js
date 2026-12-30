@@ -12,6 +12,8 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {boardMaterials,canvas,material,visual} from './look'
 import {makeSeat} from './seat'
 import {makeRoom} from './room'
+import {stages,pose as storagePose,closed,bays,stowNotes,stowItems,stowTotal,fabricPlan,packingPlan,bayTable,cutTable as shellTable,saveStorage} from './storage'
+import {makeWheel,makePedals,makeCompactSeat,makePacking,makeShell} from './ottoman'
 import {finishes,finish,finishIndex,setFinish,options,finishItems,finishTotal,finishNotes} from './finish'
 const $=id=>document.getElementById(id),stage=$('stage'),scene=new T.Scene(),cam=new T.PerspectiveCamera(30,1,40,16000),r=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
 stage.prepend(r.domElement);r.setPixelRatio(Math.min(devicePixelRatio,2))
@@ -44,17 +46,14 @@ panels.push({p,board,heads,root,skin,start:new T.Vector3(x,y,z),delta:new T.Vect
 }
 function box(g,m,w,h,d,x,y,z,b=5){return mesh(new RoundedBoxGeometry(w,h,d,3,b),m,g,x,y,z)}
 function cylinder(g,m,rad,depth,x,y,z){let a=mesh(new T.CylinderGeometry(rad,rad,depth,48),m,g,x,y,z);a.rotation.x=Math.PI/2;return a}
-let wheel=new T.Group(),pedals=new T.Group();scene.add(wheel,pedals)
-box(wheel,ink,228,126,204,0,63,133,22);box(wheel,black,240,14,200,0,7,132)
-for(let i=-4;i<=4;i++)box(wheel,black,8,4,102,i*17,126,130)
-cylinder(wheel,black,42,95,0,76,270)
-let rim=new T.Group();wheel.add(rim);rim.position.set(0,76,320);rim.rotation.x=-.20
-mesh(new T.TorusGeometry(142,17,20,90),black,rim)
-mesh(new T.TorusGeometry(142,17.8,20,12,.13),accent,rim).rotation.z=Math.PI/2-.065
-for(let i of [-1,1]){box(rim,ink,124,38,17,i*78,4,0).rotation.z=i*.1;box(rim,steel,31,105,9,i*94,9,-27);for(let j of [0,1])cylinder(rim,j?accent:steel,6,5,i*(68+j*19),8,11)}
-box(rim,ink,35,135,17,0,-72,0);cylinder(rim,ink,54,28,0,0,0);cylinder(rim,black,37,31,0,0,0);cylinder(rim,accent,15,33,0,0,0)
-box(pedals,ink,378,32,290,0,16,160,12);box(pedals,black,356,10,110,0,36,240)
-for(let x of [-117,0,117]){box(pedals,black,68,55,75,x,53,99);box(pedals,steel,24,123,17,x,105,100).rotation.x=-.28;let plate=box(pedals,ink,69,96,13,x,158,93);plate.rotation.x=-.3;for(let y of [-31,-15,1,17,33])box(plate,steel,51,4,2,0,y,7)}
+const tones={ink,black,steel,accent},ply=material(0xd9b98a,.7)
+let wheel=makeWheel(box,mesh,tones),pedals=makePedals(box,mesh,tones),compact=makeCompactSeat(box,mesh,tones,ply),packing=makePacking(box,mesh,tones,ply),ottoman=makeShell(mesh,box,packing.solid,ply)
+scene.add(wheel,pedals,compact.seat,packing.shelf,packing.rest,packing.tub,ottoman.shell)
+// Loose lock hardware, only drawn while the four locks are out.
+let looseBolts=Array.from({length:8},(_,k)=>{let g=new T.Group(),nut=k%2,s=k<4?-1:1;scene.add(g)
+let part=(rad,len,x,m,n)=>{mesh(new T.CylinderGeometry(rad,rad,len,n),m,g,s*x,0,0).rotation.z=Math.PI/2}
+if(nut)part(7.5,8,-5,zinc,6);else{part(12,2,1,zinc,32);part(9.5,8,6,cue,32);part(4,50,-25,zinc,16)}
+return g})
 // Illustrative seat, sliders and side-mounted retractable casters. Not supplier geometry.
 let casters=[],seat=makeSeat(box,mesh,black,steel);scene.add(seat)
 let sliders=[-160,160].map(x=>box(scene,steel,36,12,340,x,271,695,2))
@@ -71,13 +70,13 @@ let studio=mesh(new T.PlaneGeometry(9000,9000),new T.ShadowMaterial({opacity:.2}
 scene.traverse(o=>{if(o.isMesh&&o!==ground){o.receiveShadow=true;o.castShadow=o!==studio&&o.geometry.type!=='PlaneGeometry'||o.parent.parent===home.room&&o.geometry.attributes.position.count>30}})
 const reaches=[0,70,140,245]
 const info=$('info'),time=$('time'),buttons=[...document.querySelectorAll('nav button')]
-let angle=0,goal=0;let tab=0,reach=245,playing=false,lastStep=-1,dist,zoom=1,highlight=material(0xef7a48)
+let storing=false,stowTarget=null,before=null;let angle=0,goal=0;let tab=0,reach=245,playing=false,lastStep=-1,dist,zoom=1,highlight=material(0xef7a48)
 function camera(){
 let ratio=stage.clientWidth/stage.clientHeight
 cam.aspect=ratio;cam.updateProjectionMatrix();r.setSize(stage.clientWidth,stage.clientHeight)
-zoom=1;let on=$('seat').checked;dist=Math.max(on?4500:3300,(on?3900:2810)/ratio)
+zoom=1;let on=$('seat').checked;dist=storing?Math.max(5000,5350/ratio):Math.max(on?4500:3300,(on?3900:2810)/ratio)
 let dir=[$('seat').checked?[1.22,.64,1.24]:[1.15,.82,1.34],[0,.12,1],[1,.001,0],[0,1,.001]][$('view').selectedIndex]
-let hero=on&&$('view').selectedIndex===0;ctl.target.set(hero&&ratio>1?-130:0,hero?375:330,on?170:-30);cam.position.copy(new T.Vector3(...dir).normalize().multiplyScalar(dist)).add(ctl.target);ctl.update()
+let hero=on&&$('view').selectedIndex===0;ctl.target.set(storing?-170:hero&&ratio>1?-130:0,storing?250:hero?375:330,storing?-60:on?170:-30);cam.position.copy(new T.Vector3(...dir).normalize().multiplyScalar(dist)).add(ctl.target);ctl.update()
 }
 new ResizeObserver(camera).observe(stage);camera()
 function paint(){
@@ -98,12 +97,12 @@ for(let id of ['plus','minus'])$(id).onclick=()=>cam.position.sub(ctl.target).mu
 const cutTable=list=>'<table><tr><th>Part</th><th>Qty</th><th>U × V × T (mm)</th></tr>'+list.map(p=>'<tr><td>'+p.id+' · '+p.name+'</td><td>'+p.q+'</td><td>'+p.w+' × '+p.h+' × '+p.t+'</td></tr>').join('')+'</table>',table=cutTable(parts)
 const boltText=(d,t)=>d.bolts.map(([m,e,use])=>m+' × '+boltLength(t,e)+' mm, '+use).join('. ')||'Not published in the source checked'
 const deviceTable='<table><tr><th>Device</th><th>Bolts</th><th>Notes</th></tr>'+devices.slice(0,-1).map(d=>'<tr><td>'+d.name+'</td><td>'+boltText(d,15)+'</td><td>'+d.note+'</td></tr>').join('')+'</table>'
-const prose=a=>a.map(([h,t],i)=>'<h3>'+(a===steps?i+1+'. ':'')+h+'</h3><p>'+t+'</p>').join('')
-$('print').innerHTML='<h1>Apex 02 / Cut list</h1>'+table+prose(steps)+'<section><h1>Workshop notes</h1>'+prose(notes)+'</section><section><h1>Seat module</h1>'+cutTable(extras)+prose(seatNotes)+'<h1>Device bolt guide</h1><p>For a 15 mm deck. Recalculate for measured stock.</p>'+deviceTable+'</section><section><h1>Home finish guide</h1>'+prose(finishNotes)+'</section>'
+const prose=a=>a.map(([h,t],i)=>'<h3>'+(a===steps||a===stages?i+1+'. ':'')+h+'</h3><p>'+t+'</p>').join('')
+$('print').innerHTML='<h1>Apex 02 / Cut list</h1>'+table+prose(steps)+'<section><h1>Workshop notes</h1>'+prose(notes)+'</section><section><h1>Seat module</h1>'+cutTable(extras)+prose(seatNotes)+'<h1>Device bolt guide</h1><p>For a 15 mm deck. Recalculate for measured stock.</p>'+deviceTable+'</section><section><h1>Ottoman storage</h1><p>Closed size about '+closed.join(' × ')+' mm. Cosmetic cover only. Do not sit, stand or load it.</p>'+prose(stages)+packingPlan()+bayTable()+'</section><section><h1>Build the ottoman</h1>'+shellTable()+fabricPlan()+prose(stowNotes)+'</section><section><h1>Home finish guide</h1>'+prose(finishNotes)+'</section>'
 $('paper').onclick=()=>window.print()
 function download(name,data){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 function kit(part){
-let files=saveParts(),z={}
+let files={...saveParts(),...(part?{}:saveStorage())},z={}
 if(!part||part.radii)files['Corner-templates.pdf']=cornerPDF
 files['shopping.csv']=shoppingCsv();files['Workshop.txt']='APEX 02 • OPEN FRAME\n\n'+[...steps,...notes].map(a=>a.join('\n')).join('\n\n')+'\n\nSEAT MODULE\n\n'+seatNotes.map(a=>a.join('\n')).join('\n\n')+'\n\nDEVICE BOLTS FOR A 15 MM DECK\n\n'+devices.slice(0,-1).map(d=>d.name+'\n'+boltText(d,15)+'\n'+d.note+'\n'+d.url).join('\n\n')+'\n\nHOME FINISH GUIDE\n\n'+finishNotes.map(a=>a.join('\n')).join('\n\n')
 for(let [k,v] of Object.entries(files))if(!part||k.endsWith('.csv')||k.endsWith('.txt')||k.endsWith('.pdf')||k.includes('/'+part.id+'-'))z[k]=typeof v=='string'?strToU8(v):v
@@ -114,6 +113,7 @@ function show(t=tab){
 tab=t;buttons.forEach((b,i)=>b.classList.toggle('active',t==i))
 let n=Math.ceil(+time.value);lastStep=n
 if(t===0){
+if(storing)return showStorage()
 info.innerHTML='<h2>Assembly sequence</h2><p>15 core pieces &nbsp; / &nbsp; 6 stages &nbsp; / &nbsp; Metric</p>'+steps.map(([title],i)=>'<button class="step '+(i+1===n?'active':'')+'"><span>'+(i+1<=n?'✓':'0'+(i+1))+'</span>'+title+'</button>').join('')+'<div class=box>'+(n?steps[n-1][1]:'Press play to build the frame from the first pair of rails.')+'</div><div class=row><strong>Pedal reach</strong><select class=push id=reach>'+['Far','Middle','Near',...($('seat').checked?['With seat']:[])].map((v,i)=>'<option '+(reach==reaches[i]?'selected':'')+'>'+v+' · '+(20+reaches[i])+' mm</option>').join('')+'</select></div>'
 info.querySelectorAll('.step').forEach((b,i)=>b.onclick=()=>go(i+1))
 $('reach').onchange=e=>{reach=reaches[e.target.selectedIndex];if(+time.value<3)go(3)}
@@ -121,7 +121,7 @@ $('reach').onchange=e=>{reach=reaches[e.target.selectedIndex];if(+time.value<3)g
 info.innerHTML='<h2>Cut list</h2>'+cornerBtn+(pick?partCard(pick)+'<button class="dark row" id=one>↓ '+pick.name+' · DXF / SVG / STL</button>':'<p>Select a part to see its outline, corner radii and hole centers in millimeters.</p>')+allParts.map(p=>(p===extras[0]?'<h3>Seat module</h3>':'')+'<button class="part '+(p===pick?'active':'')+'">'+p.id+' &nbsp; '+p.name+' × '+p.q+'<small>'+p.w+' × '+p.h+' × '+p.t+' · '+(p.t==38?'Timber':'Ply')+'</small></button>').join('')+'<p>Full-size routing profiles and 1:10 display prints. Device holes excluded.</p>'
 info.querySelectorAll('.part').forEach((b,i)=>b.onclick=()=>{pick=pick===allParts[i]?null:allParts[i];if(extras.includes(pick)&&!$('seat').checked){$('seat').checked=true;seatMode()}time.value=6;stop();show(1)})
 if(pick)$('one').onclick=()=>kit(pick)
-}else if(t===3){shop()}else if(t===4){fit()}else{info.innerHTML='<h2>Workshop guide</h2>'+cornerBtn+'<button id=print2>Print guide & cut list</button>'+prose(notes)+'<h2>Seat module</h2>'+prose(seatNotes)+'<h2>Home finish guide</h2>'+prose(finishNotes);$('print2').onclick=()=>window.print()}
+}else if(t===3){shop()}else if(t===4){fit()}else{info.innerHTML='<h2>Workshop guide</h2>'+cornerBtn+'<button id=print2>Print guide & cut list</button>'+prose(notes)+'<h2>Seat module</h2>'+prose(seatNotes)+'<h2>Ottoman storage</h2>'+packingPlan()+bayTable()+prose(stages)+'<h2>Build the ottoman</h2>'+shellTable()+fabricPlan()+prose(stowNotes)+'<h2>Home finish guide</h2>'+prose(finishNotes);$('print2').onclick=()=>window.print()}
 if($('cornerprint'))$('cornerprint').onclick=()=>download('Corner-templates.pdf',cornerPDF)
 if(t===1&&pick)document.querySelector('aside').scrollTop=0
 }
@@ -149,17 +149,19 @@ let blank=slider.some(v=>v===''),bad=blank?[]:seatCheck(...slider.map(Number)),e
 el.className='box '+(blank?'':bad.length?'warn':'ok')
 el.textContent=blank?'Checks that bolts miss the bulkheads and stay on the platform.':bad.length?bad.join(' '):'Bolt rows clear the bulkheads and platform edges. Now check seat width, full slider travel and wheel clearance on the real parts.'}
 const combined=()=>(+total()+ +seatTotal()).toFixed(2),finished=()=>(+combined()+ +finishTotal()).toFixed(2)
-const shoppingCsv=()=>[prices(),...finishItems().map(([n,q,v,url])=>['Finish · '+finish().name+': '+n,q,v,(q*v).toFixed(2),url||'Allowance'].join(',')),'Finish subtotal,,,'+finishTotal()+',','Total with seat module and finish,,,'+finished()+','].join('\n')
+const recliner=seatItems.find(i=>i[0].includes('recliner')),allIn=()=>(+finished()+ +stowTotal()-recliner[1]*recliner[2]).toFixed(2)
+const shoppingCsv=()=>[prices(),...finishItems().map(([n,q,v,url])=>['Finish · '+finish().name+': '+n,q,v,(q*v).toFixed(2),url||'Allowance'].join(',')),'Finish subtotal,,,'+finishTotal()+',','Total with seat module and finish,,,'+finished()+',',...stowItems.map(([n,q,v,url])=>['Optional ottoman: '+n,q,v,(q*v).toFixed(2),url||'Allowance'].join(',')),'Optional ottoman subtotal · not in totals above,,,'+stowTotal()+',','All with ottoman and folding seat instead of recliner,,,'+allIn()+','].join('\n')
 function shop(){
-info.innerHTML='<h2>Shopping list</h2><div class=box><small>With seat and casters · USD</small><h2 style="margin:3px 0" id=sum>$'+combined()+'</h2>Core frame · <span id=corecost>$'+total()+'</span> before tax<br>With '+finish().name.toLowerCase()+' finish · <span id=finishedcost>$'+finished()+'</span></div><p>Tap an item for its listing. Check local prices and actual stock dimensions. Nominal 19/32″ and 2 × 2 stock can vary.</p>'+items.map(([name,q,v,url],i)=>'<div class=row><div style="flex:1">'+(url?'<a rel="noopener" target="_blank" href="https://www.homedepot.com/'+url+'">'+name+'</a>':name)+'</div>'+q+' × $<input aria-label="Pack price '+i+'" type=number step=".01" min=0 value="'+v.toFixed(2)+'" style="width:70px;padding:7px 3px;border:1px solid #ddd;border-radius:5px"></div>').join('')+'<h3>Seat module · <span id=seatsum>$'+seatTotal()+'</span></h3><p>Included in the total above. Uses leftover timber, screws and glue from the core list. The base also fits a 4 × 4 ft sheet.</p>'+seatItems.map(([name,q,v,url],i)=>'<div class=row><div style="flex:1">'+(url?'<a rel="noopener" target="_blank" href="'+url+'">'+name+'</a>':name)+'</div>'+q+' × $<input class=seatprice aria-label="Seat price '+i+'" type=number step=".01" min=0 value="'+v.toFixed(2)+'" style="width:70px;padding:7px 3px;border:1px solid #ddd;border-radius:5px"></div>').join('')+'<h3>Finish · <span id=finishsum>$'+finishTotal()+'</span></h3><p>Extra to the main total. No parts change.</p>'+finishes.map((f,i)=>'<label class="pickfinish'+(i===finishIndex()?' active':'')+'"><input type=radio name=finish '+(i===finishIndex()?'checked':'')+'><b>'+f.name+'</b><span>+$'+f.items.reduce((n,a)=>n+a[1]*a[2],0).toFixed(2)+'</span><small>'+f.about+'</small></label>').join('')+Object.values(options).map(o=>'<label class=row><input type=checkbox class=extra '+(o.on?'checked':'')+'>'+o.name+'<span class=push>+$'+o.item[2].toFixed(2)+'</span></label>').join('')+finishItems().map(([name,q,v,url],i)=>'<div class=row><div style="flex:1">'+(url?'<a rel="noopener" target="_blank" href="'+url+'">'+name+'</a>':name)+'</div>'+q+' × $<input class=finishprice aria-label="Finish price '+i+'" type=number step=".01" min=0 value="'+v.toFixed(2)+'" style="width:70px;padding:7px 3px;border:1px solid #ddd;border-radius:5px"></div>').join('')+'<button id=csv>↓ Shopping CSV</button><p>Prices are examples, not live inventory. Includes spare fasteners. Excludes devices, device fixings, tools, brushes, delivery and labor.</p>'
+info.innerHTML='<h2>Shopping list</h2><div class=box><small>With seat and casters · USD</small><h2 style="margin:3px 0" id=sum>$'+combined()+'</h2>Core frame · <span id=corecost>$'+total()+'</span> before tax<br>With '+finish().name.toLowerCase()+' finish · <span id=finishedcost>$'+finished()+'</span></div><p>Tap an item for its listing. Check local prices and actual stock dimensions. Nominal 19/32″ and 2 × 2 stock can vary.</p>'+items.map(([name,q,v,url],i)=>'<div class=row><div style="flex:1">'+(url?'<a rel="noopener" target="_blank" href="https://www.homedepot.com/'+url+'">'+name+'</a>':name)+'</div>'+q+' × $<input aria-label="Pack price '+i+'" type=number step=".01" min=0 value="'+v.toFixed(2)+'" style="width:70px;padding:7px 3px;border:1px solid #ddd;border-radius:5px"></div>').join('')+'<h3>Seat module · <span id=seatsum>$'+seatTotal()+'</span></h3><p>Included in the total above. Uses leftover timber, screws and glue from the core list. The base also fits a 4 × 4 ft sheet.</p>'+seatItems.map(([name,q,v,url],i)=>'<div class=row><div style="flex:1">'+(url?'<a rel="noopener" target="_blank" href="'+url+'">'+name+'</a>':name)+'</div>'+q+' × $<input class=seatprice aria-label="Seat price '+i+'" type=number step=".01" min=0 value="'+v.toFixed(2)+'" style="width:70px;padding:7px 3px;border:1px solid #ddd;border-radius:5px"></div>').join('')+'<h3>Finish · <span id=finishsum>$'+finishTotal()+'</span></h3><p>Extra to the main total. No parts change.</p>'+finishes.map((f,i)=>'<label class="pickfinish'+(i===finishIndex()?' active':'')+'"><input type=radio name=finish '+(i===finishIndex()?'checked':'')+'><b>'+f.name+'</b><span>+$'+f.items.reduce((n,a)=>n+a[1]*a[2],0).toFixed(2)+'</span><small>'+f.about+'</small></label>').join('')+Object.values(options).map(o=>'<label class=row><input type=checkbox class=extra '+(o.on?'checked':'')+'>'+o.name+'<span class=push>+$'+o.item[2].toFixed(2)+'</span></label>').join('')+finishItems().map(([name,q,v,url],i)=>'<div class=row><div style="flex:1">'+(url?'<a rel="noopener" target="_blank" href="'+url+'">'+name+'</a>':name)+'</div>'+q+' × $<input class=finishprice aria-label="Finish price '+i+'" type=number step=".01" min=0 value="'+v.toFixed(2)+'" style="width:70px;padding:7px 3px;border:1px solid #ddd;border-radius:5px"></div>').join('')+'<h3>Ottoman · optional · <span id=stowsum>$'+stowTotal()+'</span></h3><p>Shell, packing parts and a compact folding seat. Not in the totals above. Everything with this seat instead of the recliner: <strong id=allin>$'+allIn()+'</strong></p>'+stowItems.map(([name,q,v,url],i)=>'<div class=row><div style="flex:1">'+(url?'<a rel="noopener" target="_blank" href="'+url+'">'+name+'</a>':name)+'</div>'+q+' × $<input class=stowprice aria-label="Ottoman price '+i+'" type=number step=".01" min=0 value="'+v.toFixed(2)+'" style="width:70px;padding:7px 3px;border:1px solid #ddd;border-radius:5px"></div>').join('')+'<button id=csv>↓ Shopping CSV</button><p>Prices are examples, not live inventory. Includes spare fasteners. Excludes devices, device fixings, tools, brushes, delivery and labor.</p>'
 info.querySelectorAll('.seatprice').forEach((el,i)=>el.oninput=()=>{seatItems[i][2]=Math.max(0,+el.value);$('seatsum').textContent='$'+seatTotal();printShop()})
 info.querySelectorAll('input[name=finish]').forEach((el,i)=>el.onchange=()=>{setFinish(i);paint();info.querySelectorAll('input[name=finish]')[i].focus()})
 info.querySelectorAll('.extra').forEach((el,i)=>el.onchange=()=>{Object.values(options)[i].on=el.checked;paint();info.querySelectorAll('.extra')[i].focus()})
+info.querySelectorAll('.stowprice').forEach((el,i)=>el.oninput=()=>{stowItems[i][2]=Math.max(0,+el.value);printShop()})
 info.querySelectorAll('.finishprice').forEach((el,i)=>el.oninput=()=>{finishItems()[i][2]=Math.max(0,+el.value);$('finishsum').textContent='$'+finishTotal();label();printShop()})
-info.querySelectorAll('input[type=number]:not(.seatprice):not(.finishprice)').forEach((el,i)=>el.oninput=()=>{items[i][2]=Math.max(0,+el.value);$('corecost').textContent='$'+total();printShop()})
+info.querySelectorAll('input[type=number]:not(.seatprice):not(.finishprice):not(.stowprice)').forEach((el,i)=>el.oninput=()=>{items[i][2]=Math.max(0,+el.value);$('corecost').textContent='$'+total();printShop()})
 $('csv').onclick=()=>download('shopping.csv',shoppingCsv())}
 $('print').insertAdjacentHTML('beforeend','<section id="printed"></section>')
-function printShop(){if($('sum')){$('sum').textContent='$'+combined();$('finishedcost').textContent='$'+finished()}$('printed').innerHTML='<h1>Complete rig / $'+combined()+'</h1><h2>Core frame / $'+total()+'</h2><p>US retail examples before taxes, shipping, equipment, tools and labor. Check stock before buying.</p><table><tr><th>Item</th><th>Packs</th><th>Price</th><th>Line total</th></tr>'+items.map(([name,q,v])=>'<tr><td>'+name+'</td><td>'+q+'</td><td>$'+v.toFixed(2)+'</td><td>$'+(q*v).toFixed(2)+'</td></tr>').join('')+'</table><h2>Seat module / $'+seatTotal()+'</h2><table><tr><th>Item</th><th>Packs</th><th>Price</th><th>Line total</th></tr>'+seatItems.map(([name,q,v])=>'<tr><td>'+name+'</td><td>'+q+'</td><td>$'+v.toFixed(2)+'</td><td>$'+(q*v).toFixed(2)+'</td></tr>').join('')+'</table><h2>'+finish().name+' finish / $'+finishTotal()+'</h2><table><tr><th>Item</th><th>Packs</th><th>Price</th><th>Line total</th></tr>'+finishItems().map(([name,q,v])=>'<tr><td>'+name+'</td><td>'+q+'</td><td>$'+v.toFixed(2)+'</td><td>$'+(q*v).toFixed(2)+'</td></tr>').join('')+'</table><p>Total with finish: $'+finished()+'</p>'+prose(notes.slice(1,2))}
+function printShop(){if($('stowsum')){$('stowsum').textContent='$'+stowTotal();$('allin').textContent='$'+allIn()}if($('sum')){$('sum').textContent='$'+combined();$('finishedcost').textContent='$'+finished()}$('printed').innerHTML='<h1>Complete rig / $'+combined()+'</h1><h2>Core frame / $'+total()+'</h2><p>US retail examples before taxes, shipping, equipment, tools and labor. Check stock before buying.</p><table><tr><th>Item</th><th>Packs</th><th>Price</th><th>Line total</th></tr>'+items.map(([name,q,v])=>'<tr><td>'+name+'</td><td>'+q+'</td><td>$'+v.toFixed(2)+'</td><td>$'+(q*v).toFixed(2)+'</td></tr>').join('')+'</table><h2>Seat module / $'+seatTotal()+'</h2><table><tr><th>Item</th><th>Packs</th><th>Price</th><th>Line total</th></tr>'+seatItems.map(([name,q,v])=>'<tr><td>'+name+'</td><td>'+q+'</td><td>$'+v.toFixed(2)+'</td><td>$'+(q*v).toFixed(2)+'</td></tr>').join('')+'</table><h2>'+finish().name+' finish / $'+finishTotal()+'</h2><table><tr><th>Item</th><th>Packs</th><th>Price</th><th>Line total</th></tr>'+finishItems().map(([name,q,v])=>'<tr><td>'+name+'</td><td>'+q+'</td><td>$'+v.toFixed(2)+'</td><td>$'+(q*v).toFixed(2)+'</td></tr>').join('')+'</table><p>Total with finish: $'+finished()+'</p><h2 style="break-before:page">Optional ottoman / $'+stowTotal()+'</h2><table><tr><th>Item</th><th>Packs</th><th>Price</th><th>Line total</th></tr>'+stowItems.map(([name,q,v])=>'<tr><td>'+name+'</td><td>'+q+'</td><td>$'+v.toFixed(2)+'</td><td>$'+(q*v).toFixed(2)+'</td></tr>').join('')+'</table><p>All with ottoman, folding seat instead of recliner: $'+allIn()+'</p>'+prose(notes.slice(1,2))}
 $('fold').onclick=()=>{stop();time.value=6;goal=1-goal;$('explode').value=0;pick=null;show(0)}
 function stop(){playing=false;$('play').textContent='▶'}
 function go(n){stop();time.value=n;pick=null;show(0)}
@@ -172,18 +174,59 @@ r.domElement.onpointerup=e=>{if(!down||Math.hypot(down[0]-e.clientX,down[1]-e.cl
 let b=r.domElement.getBoundingClientRect();ray.setFromCamera({x:2*(e.clientX-b.left)/b.width-1,y:1-2*(e.clientY-b.top)/b.height},cam)
 let hit=ray.intersectObjects(panels.filter(a=>a.root.visible).map(a=>a.board),false)[0]
 pick=panels.find(a=>a.board===hit?.object)?.p;stop();if(pick||tab==1)show(1)}
+// Compact storage. The slider value alone decides every position, so any value can be set for recording.
+const bar=$('storageProgress'),atStage=()=>Math.ceil(+bar.value/10-1e-9)
+function watchStorage(){
+ stowTarget=null
+ const dialog=$('film'),video=$('demo')
+ if(!video.src)video.src=location.protocol==='file:'?'https://techmore.github.io/apex-fold/storage.mp4':'storage.mp4'
+ dialog.showModal()
+ video.play().catch(()=>{})
+}
+$('film').onclose=()=>$('demo').pause()
+$('watch').onclick=watchStorage
+function showStorage(){
+let k=atStage(),now=k?stages[k-1]:['Ready to pack','Drag the slider or press play. Everything ends up inside the ottoman.']
+info.innerHTML='<h2>Compact storage</h2><p>Uses the compact folding seat. The recliner cannot pack inside.</p><button class="dark" id="watchStorage">▶ Watch the 48s demo</button><div class="box warn"><strong>Closed: '+closed.join(' × ')+' mm</strong><br>Storage only. Do not sit, stand or load it.</div>'+stages.map(([t],i)=>'<button class="step stow '+(i+1===k?'active':'')+'"><span>'+(i+1<=k?'✓':i+1)+'</span>'+t+'</button>').join('')+'<div class=box id=stowtext><strong>'+now[0]+'</strong><br>'+now[1]+'</div><h3>Packing plan</h3>'+packingPlan()+bayTable()+'<p>Shown with a compact folding seat. The recliner is too large and would stay outside. Build details are in Guide, materials in Costs.</p>'
+$('watchStorage').onclick=watchStorage; $('watchStorage').after($('stowtext'))
+info.querySelectorAll('.stow').forEach((b,i)=>b.onclick=()=>runTo((i+1)*10))}
+function enterStorage(){
+if(storing)return
+before={seat:$('seat').checked,type:$('seattype').selectedIndex,mode:$('mode').selectedIndex,gear:$('gear').checked,reach,time:time.value,explode:$('explode').value,angle,goal,lift}
+stop();storing=true;pick=null;time.value=6;$('explode').value=0;$('seat').checked=true;$('gear').checked=true;$('seattype').selectedIndex=1;reach=245;angle=goal=0
+document.body.classList.add('storing');seatMode();buttons[0].textContent='Storage';show(0)}
+function exitStorage(){
+if(!storing)return
+storing=false;stowTarget=null;$('seat').checked=before.seat;$('seattype').selectedIndex=before.type;$('mode').selectedIndex=before.mode;$('gear').checked=before.gear;$('explode').value=before.explode;time.value=before.time;({reach,angle,goal,lift}=before)
+document.body.classList.remove('storing');buttons[0].textContent='Assembly';seatMode();show(0)}
+function runTo(v){enterStorage();stowTarget=matchMedia('(prefers-reduced-motion: reduce)').matches?null:v;if(stowTarget===null)bar.value=v}
+$('store').onclick=()=>{bar.value=0;enterStorage();document.querySelector('aside').scrollTop=0}
+$('storageExit').onclick=exitStorage
+bar.oninput=()=>{stowTarget=null;enterStorage()}
+$('storagePlay').onclick=()=>{if(stowTarget!==null)return stowTarget=null;if(+bar.value>=100)bar.value=0;runTo(100)}
+$('storagePrev').onclick=()=>runTo(Math.max(0,Math.ceil(+bar.value/10-.01)*10-10));$('storageNext').onclick=()=>runTo(Math.min(100,Math.floor(+bar.value/10+.01)*10+10))
+// For scripts: apexStorage.set(0..100) draws that exact position before it returns.
+window.apexStorage={stages:stages.map(a=>a[0]),set(v,{inside=$('inside').checked}={}){stowTarget=null;bar.value=v;$('inside').checked=inside;enterStorage();draw(performance.now(),0);return {progress:+bar.value,label:$('storageStep').textContent}},exit:exitStorage}
+const tags=[['Wheel',wheel,[0,300,130]],['Pedals',pedals,[0,190,150]],['Compact seat',compact.seat,[0,250,0]],['Cables + fixings',packing.tub,[0,120,165]],['Ottoman shell',ottoman.shell,[0,720,0]]].map(([text,obj,at])=>{let el=document.createElement('div');el.className='tag';el.textContent=text;stage.append(el);return {el,text,obj,at:new T.Vector3(...at)}})
 show();seatMode();paint()
 let lastPose='',haze=new T.Fog(0xe6e1d8,5600,8600)
 let then=performance.now()
-function tick(now){
-let dt=Math.min(.2,(now-then)/1000);then=now
+function tick(now){let dt=Math.min(.2,(now-then)/1000);then=now;draw(now,dt);requestAnimationFrame(tick)}
+function draw(now,dt){
+if(storing&&stowTarget!==null){let v=+bar.value,d=stowTarget-v;v+=Math.sign(d)*Math.min(Math.abs(d),dt*2.9);bar.value=v;if(v===stowTarget)stowTarget=null}
+let st=storing?storagePose(bar.value):null
 if(playing){time.value=+time.value+dt*.57;if(+time.value>=6)stop()}
 let n=+time.value,e=$('explode').value/100
 if(n<6||e>0)angle=goal=0
 angle+=Math.sign(goal-angle)*Math.min(Math.abs(goal-angle),dt*.58)
-let a=-Math.PI/2*T.MathUtils.smoothstep(angle,0,1),moving=angle!==goal
+let a=-Math.PI/2*(st?st.fold:T.MathUtils.smoothstep(angle,0,1)),moving=st?st.loose:angle!==goal
 $('fold').textContent=goal?'Unfold ↑':'Fold ↓'
 let msg=$('seat').checked&&$('mode').selectedIndex?'Transport · nobody aboard · park before use':moving?'Devices and lock bolts removed · support deck':goal?'Wheel frame folded · 420 mm high · refit all four locks':$('seat').checked?$('mode').selectedIndex?'Transport · nobody aboard · 19 mm maker-stated lift':'Drive mode · casters raised · frame on floor':'715 mm high · remove devices before folding'
+if(st){let k=st.stage,name=k?stages[k-1][0]:'Ready to pack',label=(k?k+' / '+stages.length+' · ':'')+name,size=st.progress>=100?'Closed ottoman '+closed.join(' × ')+' mm':st.fold===1?'Folded frame 594 × 1560 × 420 mm':'Open frame 594 × 1560 × 715 mm'
+msg=k===10?'Everything inside · storage only, do not sit':k>3&&k<7&&st.loose?'Lock bolts out · helper supports the deck':name
+if($('storageStep').textContent!==label){$('storageStep').textContent=label;bar.setAttribute('aria-valuetext',label);if(tab===0)showStorage()}
+if($('size').textContent!==size)$('size').textContent=size
+$('storagePlay').textContent=stowTarget===null?'▶':'Ⅱ'}
 if($('status').textContent!==msg)$('status').textContent=msg
 
 if(lastStep!==Math.ceil(n)&&tab==0)show()
@@ -204,19 +247,30 @@ if(lock&&(kind==='cap'||kind==='hex'))o.material=$('fast').checked?cue:kind==='c
 }
 wheel.visible=!goal&&!angle&&$('gear').checked&&n>=6;pedals.visible=!goal&&!angle&&$('gear').checked&&n>=3
 let on=$('seat').checked,bits=on&&$('gear').checked&&n>=6&&e===0,target=on&&$('mode').selectedIndex&&n>=6?1:0
-lift+=Math.sign(target-lift)*Math.min(Math.abs(target-lift),dt*2)
+if(st)lift=st.lift;else lift+=Math.sign(target-lift)*Math.min(Math.abs(target-lift),dt*2)
 // The rig stays put on screen, so the floor drops by the lift instead.
 ground.position.set(0,-2-19*lift,on?230:-50);ground.scale.y=on?1.45:1
-seat.visible=bits;seat.position.z=695+ +$('slide').value;for(let o of sliders)o.visible=bits
+let small=$('seattype').selectedIndex===1;seat.visible=bits&&!small;compact.seat.visible=bits&&small;seat.position.z=695+ +$('slide').value;compact.seat.position.set(0,277,seat.position.z);compact.back.rotation.x=.16;for(let o of sliders)o.visible=bits
 for(let o of casters){o.g.visible=on&&n>=6&&e===0;o.arm.position.y=14-33*lift}
 $('roll').textContent=$('mode').selectedIndex?'Park to drive':'Transport mode'
 let mm=+$('slide').value;$('slideout').textContent=mm?Math.abs(mm)+' mm '+(mm<0?'forward':'back'):'Center'
-wheel.position.set(0,715+e*540,40);pedals.position.set(0,94+e*520,-530+reach-e*130)
+wheel.position.set(0,715+e*540,40);pedals.position.set(0,94+e*520,-530+reach-e*130);pedals.rotation.x=0
+for(let o of [packing.shelf,packing.rest,packing.tub,ottoman.shell])o.visible=!!st
+looseBolts.forEach((o,i)=>{o.visible=!!st&&st.loose;if(st)o.position.set(...st.bolts[i].at)})
+if(st){
+wheel.visible=pedals.visible=true
+for(let [o,q] of [[wheel,st.wheel],[pedals,st.pedals],[packing.rest,st.rest],[packing.tub,st.tub],[compact.seat,st.seat],[ottoman.shell,st.shell]])o.position.set(q[0],q[1],q[2])
+pedals.rotation.x=st.pedals[3];ottoman.shell.rotation.y=st.shell[3];compact.back.rotation.x=.16+(-Math.PI/2-.16)*st.back
+ottoman.see($('inside').checked)}
 if(zoom!==1+e*.44){cam.position.sub(ctl.target).multiplyScalar((1+e*.44)/zoom).add(ctl.target);zoom=1+e*.44}
-let inRoom=$('room').checked;home.room.visible=inRoom;scene.background=inRoom?haze.color:null;scene.fog=inRoom?haze:null;home.room.position.y=-19*lift;studio.visible=!inRoom;studio.position.y=-3-19*lift
+let inRoom=$('room').checked;home.room.visible=inRoom;scene.background=inRoom?haze.color:null;scene.fog=inRoom?haze:null;haze.near=Math.max(5600,dist*zoom+700);haze.far=haze.near+3000;home.room.position.y=-19*lift;studio.visible=!inRoom;studio.position.y=-3-19*lift
 ctl.update();home.update(cam)
+for(let {el,text,obj,at} of tags){
+let shell=obj===ottoman.shell,on=!!st&&(shell||st.progress<=90||$('inside').checked);el.hidden=!on;if(!on)continue
+let words=shell&&st.progress>=100?'Closed · '+closed.join(' × ')+' mm':text;if(el.textContent!==words)el.textContent=words
+scene.updateMatrixWorld();cam.updateMatrixWorld();let v=obj===pedals?new T.Vector3(0,st.pedals[3]?at.y+190:at.y,0).add(obj.position):obj.localToWorld(at.clone());v.project(cam);el.style.transform='translate('+((v.x+1)/2*stage.clientWidth).toFixed(1)+'px,'+((1-v.y)/2*stage.clientHeight).toFixed(1)+'px) translate(-50%,-100%)'}
 // Shadows only redraw when something moves.
-let pose=[n,e,a,lift,mm,reach,on,moving,inRoom,$('gear').checked,$('fast').checked,options.caps.on].join()
+let pose=[n,e,a,lift,mm,reach,on,moving,inRoom,$('gear').checked,$('fast').checked,options.caps.on,$('seattype').selectedIndex,st&&st.progress,$('inside').checked].join()
 if(pose!==lastPose){lastPose=pose;r.shadowMap.needsUpdate=true}
-r.render(scene,cam);requestAnimationFrame(tick)}
+r.render(scene,cam)}
 requestAnimationFrame(tick)

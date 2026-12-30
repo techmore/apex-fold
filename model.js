@@ -64,6 +64,8 @@ let d=head+poly(outline)
 let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'mm" height="'+h+'mm" viewBox="0 0 '+w+' '+h+'"><g fill="none" stroke="black" stroke-width=".1"><path d="'+svgPath(outline,h)+'"/>'
 for(let [x,y,b] of holes){d+=circle(x,y,b);svg+='<circle cx="'+x+'" cy="'+(h-y)+'" r="'+b/2+'"/>'}
 return [d+tail,svg+'</g></svg>']}
+// Plain rectangles for the optional ottoman.
+export const partsPanel=(w,h)=>drawing({w,h,holes:[],outline:profile(w,h)})
 function savePanels(list,prefix=''){
 let out={},csv='ID,Part,Qty,Length U mm,Width V mm,Thickness mm,Material\n',drill='ID,U mm,V mm,Diameter mm\n'
 for(let p of list){
